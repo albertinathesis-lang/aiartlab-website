@@ -1,0 +1,433 @@
+/* AI Art Lab — one page.
+   Sections 1 and 4 follow Santalarch's measures (16px at a 1440 frame, eight columns, hairlines);
+   sections 2, 3 and 5 follow Stewart & Partners' (the same 16px at 1440, margins of 1.25em). */
+
+@font-face{font-family:Switzer;src:url(assets/fonts/Switzer-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Switzer;src:url(assets/fonts/Switzer-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Switzer;src:url(assets/fonts/Switzer-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(assets/fonts/JetBrainsMono-var.woff2) format("woff2");font-weight:100 800;font-display:swap}
+
+@property --c-light{syntax:"<color>";inherits:true;initial-value:#0f0f0f}
+@property --c-dark{syntax:"<color>";inherits:true;initial-value:#f0f0f0}
+@property --paper{syntax:"<color>";inherits:true;initial-value:#0f0f0f}
+@property --ink{syntax:"<color>";inherits:true;initial-value:#f0f0f0}
+
+:root{
+  --vw:1440;
+  --ease-out:cubic-bezier(.25,1,.5,1);--ease-sp:cubic-bezier(.62,.05,.01,.99);
+  --t:.5s var(--ease-out);--t-fast:.3s var(--ease-out);--t-slow:.8s var(--ease-out);
+  --base-light:#f0f0f0;--base-dark:#0f0f0f;--line:#f2f0f00d;--line-hi:#f2f0f033;
+  --c-light:#0f0f0f;--c-dark:#f0f0f0;--paper:#0f0f0f;--ink:#f0f0f0;--grey:#808080;   /* swapped: the opening screen is black */
+  --fs-min:12.5px;--fs-max:20px;
+  --pad:1rem;--pad-sm:.5rem;--gap:1rem;--half:calc(var(--gap) * -.5);
+  --head-h:2.4375rem;--logo-aspect:13.68056%;--logo-offset:calc(13.40278% + 1rem);
+  --tl:5.32875rem;
+}
+:root[data-theme=dark]{--c-light:#0f0f0f;--c-dark:#f0f0f0;--paper:#0f0f0f;--ink:#f0f0f0}
+@media (max-width:1023px){:root{--vw:416;--head-h:3.125rem;--fs-min:13px;--fs-max:17px}}   /* phones and tablets: a phone-sized base that stops growing on tablets */
+
+*,*:before,*:after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:clamp(var(--fs-min),calc(16 / var(--vw) * 100vw),var(--fs-max));   /* grows with the screen, within limits for each device */
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  font-family:Switzer,"Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--c-dark);background:var(--c-light);
+  transition:--c-light var(--t),--c-dark var(--t),--paper var(--t),--ink var(--t);scrollbar-width:none}
+html::-webkit-scrollbar{display:none}
+html.lenis{height:auto}.lenis.lenis-smooth{scroll-behavior:auto}.lenis.lenis-stopped{overflow:hidden}
+body{line-height:1;overscroll-behavior:none}
+body.is-loading{overflow:hidden;height:100lvh}
+a,button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
+ul{list-style:none}img,svg{display:block}
+
+.h2{font-size:6.125rem;font-weight:400;letter-spacing:-.05em;line-height:88%}
+.h3{font-size:3.125rem;font-weight:400;letter-spacing:-.03em;line-height:100%}
+.h4{font-size:2.0625rem;font-weight:400;letter-spacing:-.03em;line-height:108%}
+.p1{font-size:1rem;font-weight:400;letter-spacing:-.02em;line-height:128%}
+.c1{font-size:max(.75rem,11px);font-weight:500;letter-spacing:-.02em;line-height:120%}
+.c2-sb,.c2-r{font-size:max(.625rem,10px);letter-spacing:-.02em;line-height:116%}
+.c2-sb{font-weight:500}.c2-r{font-weight:400}
+@media (max-width:1023px){.h2{font-size:4rem}.h3,.h4{font-size:1.75rem}.p1{font-size:1.0625rem}.c1{font-size:.875rem}.c2-sb,.c2-r{font-size:.75rem}}
+
+.grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));column-gap:var(--gap);padding-left:var(--pad-sm);padding-right:var(--pad-sm)}
+@media (max-width:1023px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* ---------------------------------------------------------------- opening screen */
+.pre{position:fixed;inset:0;height:100lvh;z-index:20;background:var(--base-light);color:var(--base-dark);transition:background-color .5s var(--ease-out),color .5s var(--ease-out)}
+.pre.is-dark{background:var(--base-dark);color:var(--base-light)}
+.pre__line{position:absolute;background:currentColor;opacity:.08}
+.pre__line--h{left:0;top:50%;width:100%;height:.0625rem;transform:scaleX(0);transform-origin:left}
+.pre__line--v{left:62.5%;top:0;width:.0625rem;height:100%;transform:scaleY(0);transform-origin:top}
+.pre__text{position:absolute;top:50%;transform:translateY(-50%);overflow:hidden;white-space:nowrap;padding:.1em 0}
+.pre__text span{display:block;transform:translateY(110%)}
+.pre__text--a{left:var(--pad)}
+.pre__text--b{left:calc(62.5% + var(--pad))}
+.pre__text--c{left:calc(50% + var(--pad-sm))}
+.pre__note{position:absolute;left:var(--pad);bottom:1rem;opacity:.6}
+.pre__count{position:absolute;left:calc(62.5% + var(--pad-sm));bottom:1rem}
+@media (max-width:1023px){.pre__text--b{left:var(--pad);top:calc(50% + 2.4rem)}.pre__text--c{left:var(--pad)}.pre__count{left:auto;right:var(--pad)}}
+
+/* ---------------------------------------------------------------- invert */
+.invert{position:fixed;left:var(--pad);bottom:.75rem;z-index:10;mix-blend-mode:difference;color:var(--base-light)}
+.invert svg{width:4.4375rem;height:2.3125rem;margin:-.625rem;overflow:visible}
+.invert__label{font-size:10px;font-weight:500;fill:currentColor;letter-spacing:-.02em}
+.invert__orbit{fill:currentColor;transform-box:fill-box;transform-origin:50% 283%;transition:transform var(--t-slow)}
+.invert__rule{stroke:var(--line-hi);transform-box:fill-box;transform-origin:left center;transition:transform var(--t-slow)}
+:root[data-theme=dark] .invert__orbit{transform:rotate(-180deg)}
+@media (hover:hover){.invert:hover .invert__rule{transform:scaleX(0)}}
+
+/* ---------------------------------------------------------------- menu */
+.head{position:sticky;top:0;z-index:10;width:100%;height:50lvh;margin-top:var(--logo-offset);pointer-events:none;mix-blend-mode:difference}
+.head__row{position:relative;gap:0;padding:0;color:var(--base-light);pointer-events:all}
+.head__row:before{content:"";position:absolute;left:0;bottom:0;width:100%;height:.0625rem;background:var(--line-hi)}
+.head__item{position:relative;display:flex;align-items:flex-end;padding:1rem 0 .5rem;grid-column:span 2;font-size:max(.75rem,11px);font-weight:500;letter-spacing:-.02em;line-height:120%}
+.head__item:first-child{padding:.4375rem 0 .5rem 1rem;grid-column:span 1}
+.head__item:nth-child(5){grid-column:span 1}
+.head__item:not(:first-child):after{content:"";position:absolute;left:0;bottom:-.1875rem;width:.0625rem;height:.4375rem;background:currentColor}
+.head__mark{width:auto;height:1.5rem}
+.head__code{position:absolute;display:none;pointer-events:none}
+.head__item.is-code .head__mark{opacity:0}.head__item.is-code .head__code{display:block}
+.head__bar{position:absolute;left:0;bottom:0;width:100%;height:.0625rem;background:currentColor;transform:scaleX(0);transform-origin:left}
+.head__menu{display:none}
+.up{display:grid;overflow:hidden}
+.up b{grid-area:1/1;font-weight:inherit;transition:transform var(--t-slow)}
+.up b:last-child{transform:translateY(100%)}
+@media (hover:hover){.hover:hover .up b:first-child{transform:translateY(-100%)}.hover:hover .up b:last-child{transform:translateY(0)}}
+.mmenu{display:none}
+@media (max-width:1023px){
+  /* the wordmark keeps its room above the menu on phones too */
+  .head__item:not(:first-child){display:none}
+  .head__item:first-child{padding-bottom:1rem}
+  .head__item:first-child .head__bar{width:100vw}   /* the one bar on phones runs the whole width (main.js fills it with the page) */
+  .head__mark{width:auto;height:1.75rem}
+  .head__menu{display:block;grid-column:4/5;padding:var(--pad);text-align:end;font-size:.875rem;font-weight:500}
+  .mmenu{position:fixed;inset:0;z-index:9;background:var(--base-dark);color:var(--base-light);display:flex;flex-direction:column;justify-content:center;gap:1rem;padding:var(--pad);
+    transform:translateX(100%);transition:transform var(--t)}
+  .mmenu.is-open{transform:none}
+}
+
+/* ---------------------------------------------------------------- first screens */
+.main{margin-top:calc(var(--logo-offset) * -1 - 50lvh)}
+.hero{position:relative}
+.hero:after{content:"";display:block;height:calc(50lvh + 10.75rem + var(--tl) * 3.5)}
+.hero__grid{position:sticky;top:0;height:100lvh;margin-bottom:-100lvh;mix-blend-mode:difference;pointer-events:none}
+.hero__grid i{position:absolute;top:0;height:100%;background:var(--line-hi);clip-path:inset(0 0 100% 0)}
+.hero__grid i:first-child{left:12.5%;width:.0625rem}
+.hero__grid i:nth-child(2){left:62.5%;width:.0625rem}
+.hero__grid i:nth-child(3){left:0;width:100%;background:linear-gradient(var(--angle,180deg),transparent calc(50% - .03125rem),var(--line-hi) calc(50% - .03125rem),var(--line-hi) calc(50% + .03125rem),transparent calc(50% + .03125rem))}
+.hero__tagwrap{position:sticky;top:0;height:100lvh;margin-bottom:-100lvh;overflow:hidden;pointer-events:none;
+  
+  -webkit-mask-image:linear-gradient(var(--angle,180deg),#000 50%,transparent 50%);mask-image:linear-gradient(var(--angle,180deg),#000 50%,transparent 50%)}
+.hero__tag{padding-top:calc(394 / 800 * 100lvh);will-change:transform}
+.hero__desc-box{grid-column:6/9;height:calc(406 / 800 * 100lvh);margin:0 var(--half)}
+.hero__tagline{grid-column:1/6;margin:9.75rem var(--half) 0 auto;text-align:end;white-space:nowrap;font-size:min(6.125rem,calc((62.5vw - 2rem) / 8.75),calc((50lvh - 3rem) / 2.64))}   /* .h2, held inside its five columns (the longest line is 8.6 em) and inside the lower half of a short window (three lines are 2.64 em) */
+@media (min-width:1024px){.hero__desc br.m{display:none}.hero__desc{font-size:min(2.0625rem,2.3vw)}}   /* the sentence has two sets of line breaks: three lines here, four short ones on phones and tablets; on the narrowest web screens its size follows the width, so its last line stays above the diagonal */
+.hero__tagline span{display:block}
+.hero__scrollline{position:absolute;left:62.5%;top:calc(100lvh - 1rem - 4.875rem);mix-blend-mode:difference}
+.hero__scrollline i{display:block;width:.0625rem;height:4.875rem;background:linear-gradient(180deg,#f0f0f000 0,var(--base-light) 100%) top -4.75rem left / 100% 4.75rem no-repeat;animation:drip 2.2s var(--ease-out) infinite}
+@keyframes drip{to{background-position:top 4.875rem left}}
+.hero__body{position:relative;height:100lvh;display:flex;flex-direction:column;justify-content:space-between;padding-bottom:1rem}
+.hero__logo{position:relative;padding-top:var(--logo-aspect);overflow:hidden}
+.hero__logo svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transform:translateY(105%)}
+.hero__logo text{font-family:Switzer,Helvetica,Arial,sans-serif;font-weight:600;font-size:188px;fill:var(--c-dark);stroke:var(--c-dark);stroke-width:7;stroke-linejoin:round}
+.pop{position:fixed;z-index:8;overflow:visible;pointer-events:none;will-change:transform}   /* the name popping up, as on Liminal (?intro=pop) */
+.pop{transition:filter .5s ease}
+.pop.is-neon{filter:drop-shadow(0 0 .35rem rgba(240,240,240,.75)) drop-shadow(0 0 1.4rem rgba(240,240,240,.35));transition:none}   /* the neon flash on landing */
+.head__row:before{transform-origin:left;transition:transform 1.4s cubic-bezier(.16,1,.3,1)}
+.hero__scrollline,.head__menu{transition:opacity .8s ease}
+.is-popping .head__row:before{transform:scaleX(0);transition:none}   /* hidden at once; drawn in when the name has landed */
+.is-popping .hero__scrollline,.is-popping .head__menu{opacity:0;transition:none}
+.is-popping .head__row{pointer-events:none}   /* nothing to click until the name has landed */
+.pop text{font-family:Switzer,Helvetica,Arial,sans-serif;font-weight:600;font-size:188px;fill:var(--c-dark);stroke:var(--c-dark);stroke-width:7;stroke-linejoin:round}
+@media (max-width:1023px){.pop text{stroke-width:5}}
+.hero__logo tspan.is-code{font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:700}   /* a letter in its code state, after Aino */
+.hero__content{height:calc(50lvh - 1rem)}
+.hero__cap{grid-column:2;align-self:flex-start;margin-left:var(--half)}
+.hero__scroll{grid-column:6/8;grid-row:1;align-self:flex-end;margin:0 var(--half);padding-left:calc(var(--gap) * .5)}
+.fx{opacity:0}
+@media (max-width:1023px){
+  .hero__tag{padding-top:max(16lvh,calc(13.7vw + 5.5rem))}   /* phones and tablets: the sentence sits on the visible side of the diagonal, below the menu row (the name is 13.7vw tall) */
+  .hero__desc-box{grid-column:1/-1;margin:0;padding:0 var(--pad-sm)}
+  .hero__desc br.d{display:none}   /* phones and tablets: four short lines, so the sentence stays clear of the diagonal */
+  /* the tagline starts below the diagonal at the right edge (the line: through the middle, rising 0.625 per unit), so no letter shows before the scroll */
+  .hero__tagline{grid-column:1/-1;margin:max(6rem,calc(31.25vw - .75lvh + 1rem - max(16lvh,13.7vw + 5.5rem))) var(--pad-sm) 0 0;white-space:normal;font-size:min(4rem,calc((100vw - 2rem) * .112),calc((50lvh - 3rem) / 2.64))}   /* “working with creative” keeps to one line on a phone, and the three lines fit the lower half of a short screen */
+  .hero__cap{grid-column:1/3;margin-left:var(--pad-sm)}.hero__scroll{grid-column:3/5}
+  .hero__scroll,.hero__scrollline{translate:0 calc(100svh - 100lvh)}   /* lifted by the height of the phone browser's bars, which otherwise cover “Scroll to discover” */
+  .hero__logo text{stroke-width:5}
+}
+
+@media (max-width:1023px) and (min-aspect-ratio:1/2){
+  .hero__desc{width:max-content;max-width:100%;margin-left:auto;text-align:end}   /* screens less tall than a phone (tablets, short windows): the sentence keeps to the right, where the diagonal runs lower */
+}
+@media (max-width:599px) and (min-aspect-ratio:11/20){.hero__desc{font-size:1.5rem}}   /* shorter phones: a size smaller, so the four lines end above the diagonal */
+@media (max-width:599px) and (min-aspect-ratio:13/20){.hero__desc{font-size:1.3rem}}   /* and smaller again where the browser's bars leave little height */
+@media (max-width:599px) and (min-aspect-ratio:3/4){.hero__desc{font-size:1.15rem}}
+@media (max-width:1023px) and (max-height:520px){   /* a phone held sideways */
+  .hero__tag{padding-top:calc(13.7vw + 4.25rem)}
+  .hero__desc{font-size:1rem;line-height:1.15}
+  .mmenu{justify-content:flex-end;gap:.4rem;padding-bottom:1.25rem}   /* the menu's links stay below the menu row, which would otherwise take their taps */
+}
+@media (max-width:1023px) and (max-height:340px){.hero__desc{font-size:.85rem}}   /* the smallest phones held sideways */
+
+/* shutters */
+.shut{height:200lvh;margin-top:-200lvh;pointer-events:none;position:relative;z-index:1}
+.shut__in{position:sticky;top:0;height:100lvh}
+.shut__in i{position:absolute;left:0;width:100%;height:calc(50lvh + .03125rem);background:var(--c-dark);transform:scaleY(0);transform-origin:bottom}
+.shut__in i:first-child{display:none}.shut__in i:last-child{bottom:0;height:calc(100lvh + .0625rem)}   /* one black rises from the bottom and fills the screen */
+
+/* ---------------------------------------------------------------- Stewart & Partners sections */
+.sp{position:relative;z-index:2;background:var(--paper);color:var(--ink);font-size:1rem;line-height:1.25}
+.sp-wrap{width:100%;padding:0 1.25em}
+.copy{text-transform:uppercase;font-size:.875rem;font-weight:600;line-height:1.1}
+/* every section marker stays with its section until the section ends */
+.intro__mark{position:sticky;top:6.5rem}
+.serif{font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;font-size:.875rem;line-height:1.1;text-transform:uppercase;font-weight:400}
+.para{font-size:.875rem;line-height:1.4}
+.mask{clip-path:polygon(0 100%,100% 100%,100% 100%,0 100%);transition:clip-path .8s var(--ease-sp)}
+.mask.is-in{clip-path:polygon(0 100%,100% 100%,100% 0,0 0)}
+
+/* philosophy */
+.intro,.news{--paper:var(--base-light);--ink:var(--base-dark)}   /* swapped: Philosophy and Team are white */
+.intro{min-height:100vh;padding-top:6.5em;padding-bottom:13.75em}
+.intro__layout{display:flex;justify-content:space-between;align-items:stretch;width:100%}
+.intro__right{width:50%;padding-right:2.5em}
+.hmed{font-size:3.25em;font-weight:400;line-height:1.1;letter-spacing:-.01em}
+.hmed .w{opacity:.3;transition:opacity .4s linear}
+.hmed .w.on{opacity:1}
+@media (max-width:1023px){.intro{padding-top:5rem;padding-bottom:6rem}.intro__layout{flex-direction:column;gap:2rem}.intro__right{width:100%;padding-right:0}.hmed{font-size:1.75rem}}
+
+/* team, as the News list */
+.news{padding-bottom:1.25em;box-shadow:0 -2px 0 var(--paper)}   /* the same for Team under Projects */
+.news__layout{display:flex;justify-content:flex-start;align-items:flex-start;padding-bottom:12em}
+.news__left{width:22%;height:100vh;padding-top:50vh;position:sticky;top:0}
+.news__title{margin-bottom:.5rem}
+.news__count{opacity:.6}
+.news__right{width:78%;padding-top:50vh}   /* wider, so the photos and their cards are larger */
+.news__list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:1.25rem;row-gap:4.5rem}   /* four to a row at most */
+.news__item{display:flex;flex-flow:column;align-items:flex-start;width:100%;transition:opacity .3s cubic-bezier(.45,0,.55,1)}
+.news__img{width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;object-position:50% 0;margin-bottom:.75rem;transition:filter .3s cubic-bezier(.45,0,.55,1)}   /* square from the top: the whole head, down to the upper chest */
+.news__head{display:block;font-size:1.25rem;font-weight:500;letter-spacing:-.02em;line-height:1.15}   /* the site's own face, normal capitals */
+.news__date{display:block;margin-top:.25rem;font-size:.875rem;font-weight:400;letter-spacing:-.01em;line-height:1.3;opacity:.6}
+.news__excerpt{opacity:.5;letter-spacing:.28px;text-transform:uppercase;font-size:.875rem;line-height:1.1}
+@media (hover:hover){.news__list:hover .news__item:not(:hover){opacity:.5}.news__list:hover .news__item:not(:hover) .news__img{filter:grayscale(1)}}
+@media (max-width:1023px){
+  .news__layout{flex-flow:column;align-items:stretch;padding-bottom:5rem}
+  .news__left{width:100%;height:auto;padding-top:4rem;position:relative}
+  .news__right{width:100%;padding-top:2rem}
+  .news__list{grid-template-columns:1fr 1fr;row-gap:2.5rem}
+}
+@media (min-width:640px) and (max-width:1023px){
+  .news__list{grid-template-columns:repeat(3,minmax(0,1fr))}   /* tablets: three to a row */
+}
+
+/* team, after Stewart & Partners' studio page (?team=studio): photos two to a row on a studio grey, a pinned list of names */
+.st{padding:6.5rem 0 12rem}
+.st__flex{display:flex;align-items:stretch}
+.st__flex+.st__flex{margin-top:14rem}   /* the space between the executives and the board */
+.st__left{width:50%}
+.st__right{width:50%;padding-left:10%}   /* Stewart: the list starts a fifth into its half */
+.st__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.625rem}
+.st__cap{display:none}
+.st__gh{display:none}   /* beside the photos, each list names its group */
+.st__item{display:block}
+.st__tile{position:relative;display:block;aspect-ratio:5/6;overflow:hidden;background:#e2e2e2}
+.st__img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;filter:grayscale(1);transition:filter .6s cubic-bezier(.33,1,.68,1)}
+.st__item.is-on .st__img{filter:grayscale(0)}
+.st__list{position:sticky;top:6.5rem}   /* level with its group's first photos, and pinned while they pass */
+.st__head{margin-bottom:.875rem}
+.st__row{display:flex;align-items:baseline;gap:.75rem;color:color-mix(in srgb,var(--ink) 50%,var(--paper));transition:color .6s cubic-bezier(.33,1,.68,1)}
+.st__row.is-seen,.st__row.is-on{color:var(--ink)}
+.st.is-pointing .st__row:not(.is-on){color:color-mix(in srgb,var(--ink) 50%,var(--paper))}
+.st__nm{font-size:1.375rem;font-weight:600;line-height:1.35;text-transform:uppercase;white-space:nowrap}
+.st__rl{font-size:max(.75rem,11px);font-weight:500;letter-spacing:-.01em;line-height:1.3}
+@media (max-width:1023px){
+  .st{padding:4rem 0 5rem}
+  .st__left{width:100%}.st__right{display:none}
+  .st__grid{row-gap:1.75rem}
+  .st__flex+.st__flex{margin-top:6rem}
+  .st__gh{display:block;grid-column:1/-1}
+  .st__cap{display:block;margin-top:.625rem}
+  .st__cn,.st__cr{display:block}
+  .st__cr{margin-top:.25rem;font-size:max(.75rem,11px);line-height:1.3;opacity:.6}
+}
+@media (min-width:640px) and (max-width:1023px){
+  .st__grid{grid-template-columns:repeat(3,minmax(0,1fr))}   /* tablets: three to a row */
+}
+
+/* projects as the Museum Visitors film (?projects=film): a screen held while the scroll through the section drives the film */
+.film{position:relative;z-index:2;height:600vh;background:var(--base-light);color:var(--base-dark);box-shadow:0 -2px 0 var(--base-light)}   /* covers the hairline seam with the white Philosophy above, where the two meet on a part pixel */
+.film__stage{position:sticky;top:0;height:100vh;overflow:hidden}
+.film__mark{position:absolute;left:1.25rem;top:6.5rem;z-index:3}
+@media (max-width:1023px){.film{height:550vh}.film__stage{height:100svh}.film__mark{top:5rem}}
+
+/* ---------------------------------------------------------------- road map, as Santalarch's Process */
+.proc{position:relative;z-index:2;background:var(--c-dark);color:var(--c-light)}
+.proc__in{align-items:start}
+.proc__cap{grid-column:1/3;position:sticky;top:50lvh;padding:0 0 1rem var(--pad-sm);margin-top:50lvh}
+.proc__body{grid-column:5/-1;margin-left:var(--half);padding:62.5lvh var(--pad-sm) 25lvh 0}
+.proc__lead{max-width:37.375rem}
+.proc__fade{display:none}
+.acc{margin-top:10.75rem;position:relative}
+.acc__item{position:relative}
+.acc__item:not(:first-child){margin-top:4.5rem}
+.acc__item:before{content:"";position:absolute;left:0;top:0;width:100%;height:.0625rem;background:var(--c-light);opacity:.05;transition:opacity var(--t-fast)}
+.acc__item.is-open:before{opacity:1}
+@media (hover:hover){.acc__item:hover:before{opacity:1}}
+.acc__head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;width:100%;padding-top:.75rem}
+.acc__title{max-width:16rem}
+.acc__title small{display:block;font-size:max(.625rem,10px);font-weight:500;letter-spacing:-.02em;line-height:116%;margin-bottom:.5rem;opacity:.6}
+.acc__plus{flex-shrink:0;width:2.25rem;height:2.25rem}
+.acc__plus rect{fill:currentColor}
+.acc__plus .v{transform-box:fill-box;transform-origin:center;transition:transform var(--t-fast)}
+.acc__item.is-open .acc__plus .v{transform:rotate(90deg)}
+.acc__body{height:0;overflow:hidden}
+.acc__content{display:flex;justify-content:space-between;gap:2rem;padding-top:4.5rem}
+.acc__desc{max-width:22.5rem}
+.acc__desc p+p{margin-top:1rem}
+.acc__scope{flex-shrink:0;width:12.375rem}
+.acc__scope ul{margin-top:1rem}
+.acc__scope li{display:flex;align-items:flex-start;gap:.75rem}
+.acc__scope li+li{margin-top:.625rem}
+.acc__scope li:before{content:"";flex-shrink:0;width:.5rem;height:.5rem;margin-top:.1rem;border-right:.0625rem solid currentColor;border-bottom:.0625rem solid currentColor;transform:rotate(-45deg)}
+@media (max-width:1023px){
+  .proc__cap{grid-column:1/-1;position:static;margin-top:5rem;max-width:none}
+  .proc__body{grid-column:1/-1;margin-left:0;padding:3rem var(--pad-sm) 6rem}
+  .acc{margin-top:4rem}.acc__item:not(:first-child){margin-top:2.5rem}
+  .acc__content{flex-direction:column;padding-top:2rem}
+}
+
+/* ---------------------------------------------------------------- footer, as Stewart & Partners' home footer */
+.foot{--paper:var(--base-light);--ink:var(--base-dark);position:relative;padding:5em 1.25em 1.25em}   /* white, as Stewart & Partners' footer, and as tall as its content */
+.foot{box-shadow:0 -2px 0 var(--paper)}   /* closes the hairline seam with the white Team above, where the two meet on a part pixel */
+.foot__layout{position:relative;width:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch}
+.foot__row{margin-bottom:2em}
+.foot__info{max-width:20%}
+.foot__block{position:relative;z-index:2;display:flex;flex-direction:column;align-items:flex-start;padding-bottom:1.25rem;cursor:pointer;overflow:hidden}
+[data-hx]{position:relative;overflow:hidden}
+[data-hx] [data-hi]{display:block}
+[data-hx] [data-hi]:nth-child(2){position:absolute;top:0;left:0}
+[data-hx] .char{display:inline-block;white-space:pre}
+.foot__head{text-transform:uppercase;font-size:.875rem;font-weight:600;line-height:1;position:relative}
+.foot__p{margin:5px 0 1rem;font-size:.875rem;line-height:1.4;position:relative}
+.foot__icon{display:flex;flex-direction:column;width:1rem;height:1rem;overflow:hidden}
+.foot__icon svg{flex:none;width:1rem;height:1rem;fill:none;stroke:currentColor;stroke-width:1;transition:all .3s cubic-bezier(.45,0,.55,1)}
+
+.foot__bot{position:relative;z-index:10;display:flex;justify-content:space-between;align-items:flex-end;width:100%}
+.foot__botleft{position:relative;display:flex;justify-content:flex-start;align-items:flex-end;width:50%}
+.foot__col{width:50%}
+.foot__logo{position:relative;z-index:2;flex:none;width:9.1875em;height:12.25em;overflow:hidden;display:flex;align-items:flex-end}
+.foot__logo img{display:block;width:100%;height:auto;pointer-events:none;filter:invert(1)}   /* the white burst turned black, on the white footer */
+.foot__para{font-size:.875rem;line-height:1.4}
+.foot__botright{display:flex;justify-content:flex-start;align-items:flex-end;width:40%}
+.foot__menu+.foot__menu{margin-left:18.4%}   /* LinkedIn stays where it stood beside the email, now removed */
+.foot__menu{display:flex;flex-direction:column;align-items:flex-start;width:20%;white-space:nowrap}   /* a word never breaks, also where the column is narrower than PHILOSOPHY (768-1023 px) */
+.foot__link,.foot__lt{display:block;text-transform:uppercase;font-size:.875rem;font-weight:600;line-height:1.1}
+.foot__mail{font-size:.875rem;font-weight:600;line-height:1.1}   /* the three columns spaced evenly, as Stewart's */
+/* the photo that comes with a hovered block */
+.foot__hover{position:fixed;inset:0;z-index:3;display:flex;align-items:flex-start;min-height:100vh;padding:1.25em 1.25em 10em;opacity:0;pointer-events:none;transition:opacity .5s cubic-bezier(.215,.61,.355,1)}
+.foot__hover.show{opacity:1}
+.foot__img{position:absolute;left:calc(60% + 2.5px);flex:none;width:25.8125em;max-height:100%;margin:0}
+.foot__imgh{padding-top:145%}
+.img-fill{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.foot__img .img-fill{height:calc(100% - 1.1rem);clip-path:polygon(0% 100%,100% 100%,100% 100%,0% 100%);opacity:0}
+.foot__img figcaption{position:absolute;left:0;bottom:0;font-size:.625rem;line-height:1.1;opacity:0;transition:opacity .5s}
+.foot__img.on figcaption{opacity:.5}
+/* the hidden screen behind the logo */
+.egg{position:fixed;inset:0;z-index:5;display:flex;justify-content:space-between;align-items:stretch;width:100vw;height:100vh;padding:1.25em;background:#000;color:#fff;opacity:0;pointer-events:none}
+.easter-on .egg{opacity:1}
+.easter-on [data-egg-fade]{visibility:hidden}
+.easter-on .foot__logo img{filter:none}
+.easter-on .head{visibility:hidden}   /* as Stewart hides its menu button on this screen */
+.egg__left{position:relative;display:flex;justify-content:space-between;align-items:flex-start;width:60%}
+.egg__col{width:50%}
+.egg__head{font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;font-size:.875rem;font-weight:300;line-height:1.1}
+.egg__right{width:40%}
+.egg__draw{display:block;width:100%;height:100%;overflow:hidden}
+.egg__draw *{fill:none;stroke:#fff;stroke-opacity:.55;stroke-width:1;vector-effect:non-scaling-stroke}
+@media (max-width:767px){   /* Stewart & Partners' phone footer: the menus first, then the logo across the width, the line centred under it */
+  .foot{padding:4rem .625rem 1.25rem}
+  .foot__info{max-width:100%}.foot__block{padding-bottom:2rem}
+  .foot__row{margin-bottom:7.375rem}   /* Stewart: 22 + 96 px from the blocks to the menus */
+  .foot__bot{display:grid;grid-template-columns:40.5% 1fr;align-items:start}
+  .foot__botleft,.foot__botright{display:contents}
+  .foot__menu{grid-row:1;width:auto;gap:.5rem}.foot__menu+.foot__menu{grid-column:2;margin-left:0}
+  .foot__link,.foot__lt{font-size:1rem;line-height:1}
+  .foot__col{grid-column:1/-1;grid-row:2;width:auto;margin-top:1.25rem}   /* the logo across the width, as Stewart's */
+  .foot__logo{width:100%;height:auto;margin-bottom:.625rem}
+  .foot__mail{grid-column:1/-1;grid-row:3;margin:0;text-align:center}
+  .foot__para{grid-column:1/-1;grid-row:4;text-align:center}
+  .foot__hover,.egg{display:none}
+}
+#team.is-faded .st__item,#team.is-faded .st__row{pointer-events:none}   /* faded under the footer, the photos stop answering the pointer */
+
+/* footer after Aino (?footer=aino): white, the AI ART LAB wordmark across the width, small mono capitals under it; the
+   cell --ach (about 8 px) is set by main.js so whole characters fill the width; a line is two cells */
+.afoot{--paper:var(--base-light);--ink:var(--base-dark);--ach:8.1px;position:relative;padding:calc(6 * var(--ach)) calc(2 * var(--ach)) calc(6 * var(--ach));box-shadow:0 -2px 0 var(--paper);cursor:default}
+.afoot{padding-top:calc(12rem + 12 * var(--ach))}   /* twice the space from Team's last photo (Team's 12rem foot + 6 cells) */
+@media (max-width:1023px){.afoot{padding-top:calc(5rem + 12 * var(--ach))}}   /* the same doubling over Team's 5rem foot */
+.afoot__logo{position:relative;padding-top:13.7%}
+.afoot__logo svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.afoot__logo text{font-family:Switzer,Helvetica,Arial,sans-serif;font-weight:600;font-size:188px;letter-spacing:0;fill:var(--ink);stroke:var(--ink);stroke-width:7;stroke-linejoin:round}
+.afoot__code{position:absolute;inset:0;white-space:pre;overflow:hidden;color:var(--ink);font-family:"JetBrains Mono",ui-monospace,monospace;font-weight:500;font-size:calc(var(--ach) * 1.5556);letter-spacing:calc(var(--ach) * .0667);line-height:calc(2 * var(--ach))}   /* one character per cell */
+.afoot__row{position:relative;z-index:2;display:flex;gap:calc(2 * var(--ach));margin-top:var(--ach);font-size:max(.75rem,11px);font-weight:500;letter-spacing:-.02em;line-height:120%}   /* the top navigation's type */   /* under the capitals (Aino's row sits in its logo's descender band; ours has none) */
+.afoot__col{display:flex;flex-direction:column;align-items:flex-start;flex:0 0 calc((100% - 6 * var(--ach)) / 8 - var(--ach))}   /* Aino's narrow columns */
+.afoot__loc{flex-basis:calc((100% - 6 * var(--ach)) / 4)}
+.afoot__wide{flex-basis:calc((100% - 6 * var(--ach)) * .375 + var(--ach))}
+.afoot__row a{position:relative;display:block}
+@media (max-width:800px){
+  .afoot{padding-bottom:calc(4 * var(--ach))}
+  .afoot__row{justify-content:space-between}
+  .afoot__loc{display:none}   /* as Aino's phone footer */
+  .afoot__col,.afoot__wide{flex:0 0 auto}
+}
+
+/* footer as a black card behind the page (?footer=card), after neutomni.com; it mirrors the opening screen */
+.cwrap{position:relative}
+.cfoot{--paper:var(--base-dark);--ink:var(--base-light);--ach:8.1px;position:sticky;bottom:0;z-index:1;height:100lvh;overflow:hidden;background:var(--paper);color:var(--ink)}   /* pinned behind Team (z 2), which slides up off it */
+.cfoot__grid{position:absolute;inset:0;pointer-events:none}
+.cfoot__grid i{position:absolute;top:0;height:100%;background:var(--line-hi)}
+.cfoot__grid i:first-child{left:12.5%;width:.0625rem}
+.cfoot__grid i:nth-child(2){left:62.5%;width:.0625rem}
+.cfoot__grid i:nth-child(3){left:0;width:100%;background:linear-gradient(var(--fangle,212deg),transparent calc(50% - .03125rem),var(--line-hi) calc(50% - .03125rem),var(--line-hi) calc(50% + .03125rem),transparent calc(50% + .03125rem))}   /* the opening's diagonal */
+.cfoot__in{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;
+  -webkit-mask-image:linear-gradient(var(--fangle,212deg),#000 50%,transparent 50%);mask-image:linear-gradient(var(--fangle,212deg),#000 50%,transparent 50%)}   /* the footer shows on the diagonal's open side, as the opening's sentences do */
+.cfoot__info{position:relative;z-index:1;display:grid;grid-template-columns:1fr auto 1fr;gap:1rem;padding:0 var(--pad) 0 1rem;align-items:end;margin-bottom:1.25rem;font-size:max(.75rem,11px);font-weight:500;letter-spacing:-.02em;line-height:120%}   /* the top menu's type; lifted above the wordmark, whose letters' unseen box reaches up over this row and took its clicks */
+.cfoot__ln{justify-self:start}
+@media (hover:none),(max-width:1023px){.cfoot__ln{padding:max(1rem,16px);margin:calc(-1 * max(1rem,16px))}}   /* a finger-sized tap area on touch screens; the margin takes back what the padding adds, so the word stays where it was */
+.cfoot__rights{justify-self:center;text-align:center}   /* in the middle of the screen */
+.cfoot__home{justify-self:end;transform:translateY(calc((1.5rem - 1.2 * max(.75rem,11px)) / 2))}   /* pulled down: its middle on the words' line */
+.cfoot__mark{width:auto;height:1.5rem}
+.cfoot__logo{position:relative;padding-top:var(--logo-aspect)}
+.cfoot__logo svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.cfoot__logo text{font-family:Switzer,Helvetica,Arial,sans-serif;font-weight:600;font-size:188px;fill:var(--ink);stroke:var(--ink);stroke-width:7;stroke-linejoin:round}
+@media (max-width:1023px){
+  .cfoot__logo text{stroke-width:5}
+  .cfoot__mark{height:1.75rem}
+  .cfoot__home{transform:translateY(calc((1.75rem - 1.2 * max(.75rem,11px)) / 2))}
+}
+
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}   /* read by search engines and screen readers, not drawn */
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01ms!important}}
+
+/* ---------------------------------------------------------------- opening screen, second version (?load=b)
+   Lines and words are drawn in a colour that reads dark on the light ground and light on the dark one,
+   so nothing has to change colour when the dark spreads. */
+.pre--b{background:transparent}
+.preb__paper{position:absolute;inset:0;background:var(--base-light)}
+.preb__ink{position:absolute;left:0;width:100%;height:50.05%;background:var(--base-dark);transform:scaleY(0)}
+.preb__ink--t{top:0;transform-origin:bottom}.preb__ink--b{bottom:0;transform-origin:top}
+.preb__h,.preb__v,.preb__v2{position:absolute;background:#2a2a2a;mix-blend-mode:difference}
+.preb__h{left:0;top:50%;width:100%;height:.0625rem;transform:scaleX(0);transform-origin:left}
+.preb__v{left:0;top:0;width:.0625rem;height:100%}
+.preb__v b{position:absolute;left:.5rem;bottom:1rem;color:#c8c8c8;font-size:.9375rem;font-weight:600;font-style:normal;letter-spacing:-.02em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.preb__v2{left:12.5%;top:0;width:.0625rem;height:100%;transform:scaleY(0);transform-origin:top}
+.preb__t{position:absolute;top:50%;transform:translateY(-100%);padding-bottom:.55rem;color:var(--base-light);mix-blend-mode:difference;overflow:hidden}
+.preb__t span{display:block;transform:translateY(110%)}
+.preb__t--a{left:var(--pad);white-space:nowrap;--x:0px;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(var(--x) - var(--band,9rem)),transparent var(--x));mask-image:linear-gradient(90deg,#000 calc(var(--x) - var(--band,9rem)),transparent var(--x))}
+.preb__t--b,.preb__t--c{left:calc(62.5% + var(--pad));max-width:calc(37.5% - 2rem)}
+.preb__note{position:absolute;left:var(--pad);bottom:1rem;color:var(--base-light);mix-blend-mode:difference;opacity:.6}
+@media (max-width:1023px){
+  .preb__t--a{white-space:normal;right:calc(16% + .5rem);--band:3rem}   /* the sentence wraps before the line's resting place, so every word is written in full */
+  .preb__t--b,.preb__t--c{left:var(--pad);top:calc(50% + .6rem);transform:none;max-width:calc(100% - 2rem);padding-bottom:0}   /* no peeking before their turn */
+  .preb__v2{display:none}
+}
