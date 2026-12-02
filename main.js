@@ -36,11 +36,42 @@ intro.innerHTML = intro.textContent.trim().split(/\s+/).map(w => `<span class="w
 /* letters of every swap label */
 $$('.swap b').forEach(b => { b.innerHTML = [...b.textContent].map((c, i) => `<span class="ch" style="--i:${i}">${esc(c)}</span>`).join(''); });
 
-/* ------------------------------------------------------------ smooth scroll */
+/* ------------------------------------------------------------ smooth scroll
+   Lenis eases the wheel by moving the page from a script, once per frame. That is only smooth while the browser calls
+   scripts at the screen's full rate. Safari in Low Power Mode (iPhone and Mac) calls them 30 times a second, so the
+   whole page then moved at half rate and felt heavy, while Safari's own scrolling stays at full rate. So the frames
+   are timed all the while, and as soon as they come at half rate (or slower) Lenis is switched off for good and the
+   browser scrolls by itself. Everything below goes through hold / scrollTo / onScroll, which work either way. */
 const lenis = new Lenis();
+let smooth = true;                                   // false once the browser scrolls by itself
+const scrollFns = [];
+const onScroll = fn => { scrollFns.push(fn); lenis.on('scroll', fn); };
+const lenisRaf = t => lenis.raf(t * 1000);
 lenis.on('scroll', ScrollTrigger.update);
-gsap.ticker.add(t => lenis.raf(t * 1000));
+gsap.ticker.add(lenisRaf);
 gsap.ticker.lagSmoothing(0);
+const hold = on => { root.classList.toggle('is-held', on); if (smooth) { if (on) lenis.stop(); else lenis.start(); } };   // no scrolling while an opening plays
+const scrollTo = to => {
+  if (smooth) { lenis.scrollTo(to, { duration: 1.4 }); return; }
+  window.scrollTo({ top: typeof to === 'number' ? to : to.getBoundingClientRect().top + scrollY, behavior: reduced ? 'auto' : 'smooth' });
+};
+function goNative() {
+  if (!smooth) return;
+  smooth = false; gsap.ticker.remove(lenisRaf); lenis.destroy();
+  scrollFns.forEach(fn => addEventListener('scroll', fn, { passive: true }));
+  root.classList.add('is-native');
+}
+{ // the pace of the frames: the middle one of every 20 gaps; a hidden page (no frames, or one a second) is not counted
+  let last = 0; const gaps = [];
+  const beat = t => {
+    if (!smooth) return;
+    const gap = t - last; last = t;
+    if (gap > 0 && gap < 250 && document.visibilityState === 'visible') gaps.push(gap);
+    if (gaps.length >= 20) { const mid = gaps.sort((a, b) => a - b)[10]; gaps.length = 0; if (mid > 25) { goNative(); return; } }
+    requestAnimationFrame(beat);
+  };
+  requestAnimationFrame(beat);
+}
 document.addEventListener('click', e => {   // one handler for every in-page link, also those the footers build later
   const a = e.target.closest('a[href^="#"]'); if (!a) return;
   const id = a.getAttribute('href'); if (id.length < 2) { e.preventDefault(); return; }
@@ -48,23 +79,55 @@ document.addEventListener('click', e => {   // one handler for every in-page lin
   e.preventDefault(); $('#mmenu').classList.remove('is-open');
   const mb = $('.head__menu'); mb.textContent = 'Menu'; mb.setAttribute('aria-expanded', 'false');   // the phone menu shuts on a choice, so its button says Menu again
   // the card footer is pinned behind Team, so Contact is the page's end rather than the footer's own place
-  lenis.scrollTo(id === '#top' ? 0 : id === '#contact' && CFOOT ? document.documentElement.scrollHeight : el, { duration: 1.4 });
+  scrollTo(id === '#top' ? 0 : id === '#contact' && CFOOT ? document.documentElement.scrollHeight : el);
 });
 
 /* ------------------------------------------------------------ opening screen */
 const POP = new URLSearchParams(location.search).get('intro') === 'pop';   // the Liminal-style opening, set aside (1 Dec): only behind ?intro=pop; the slide up is the default
 if (POP && !reduced) body.classList.add('is-popping');   // from the start, so the header's line is hidden, not drawn out
 let settled = false, lastMove = 0;   // settled: the opening has gone and the first screen has come in; lastMove: when the page last scrolled
-lenis.on('scroll', () => { lastMove = performance.now(); });
+onScroll(() => { lastMove = performance.now(); });
+/* Motion the browser runs by itself. A script can move things only as often as the browser calls it, and Safari in Low
+   Power Mode calls it 30 times a second. A movement or a fade handed to the browser as a finished animation is drawn at
+   the screen's full rate there too (filmed in Safari 26 on a Mac in Low Power Mode, Dec 2026: transform and opacity
+   yes; clip-path, masks, custom properties and the linear() easing no). So the opening and the first screen's entrance
+   are written out for the browser: every move as one keyframe per sixtieth of a second read off GSAP's own easing
+   curve, so it is the motion GSAP would have drawn. They also keep running while a script holds the page busy.
+   bake(element, seconds, GSAP ease, start in seconds, what a keyframe looks like at eased progress p)
+   Times are whole milliseconds, and the last keyframe is kept (.last) so the caller can leave it on the element as plain
+   style: asked for the end state of an animation whose start is not a round number (commitStyles), Chrome hands back
+   its first keyframe. */
+const r3 = v => +v.toFixed(3);
+const bake = (el, dur, ease, at, frame, opts) => {
+  const e = gsap.parseEase(ease), n = Math.max(2, Math.round(dur * 60)), K = [];
+  for (let k = 0; k <= n; k++) K.push(frame(e(k / n)));
+  const a = el.animate(K, Object.assign({ duration: Math.round(dur * 1000), delay: Math.round(at * 1000), fill: 'both', easing: 'linear' }, opts));
+  a.el = el; a.last = K[n];
+  return a;
+};
 function enter() {
-  body.classList.remove('is-loading'); lenis.start(); ScrollTrigger.refresh();
-  const tl = gsap.timeline({ defaults: { ease: 'power3.out' }, onComplete: () => { settled = true; } });
-  const d = POP && !reduced ? popWord(tl) : 0;
-  if (!d) tl.to('.hero__logo svg', { y: 0, duration: 1.2, ease: 'expo.out' }, 0);
-  tl.to('.hero__grid i', { clipPath: 'inset(0 0 0% 0)', duration: 1.4, stagger: .12 }, d + .1)
-    .fromTo('.head__item', { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: .8, stagger: .06 }, d + .3)
-    .fromTo('.fx', { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 1, stagger: .12 }, d + .5)
-    .fromTo('.hero__scroll span', { opacity: 0 }, { opacity: 1, duration: .8 }, d + 1);
+  body.classList.remove('is-loading'); hold(false); ScrollTrigger.refresh();
+  const d = POP && !reduced ? popWord(gsap.timeline()) : 0;
+  const keep = [], lines = [];
+  const T = (sel, dur, ease, at, frame, each = 0) => $$(sel).forEach((el, i) => keep.push(bake(el, dur, ease, d + at + i * each, frame)));
+  if (!d) T('.hero__logo svg', 1.2, 'expo.out', 0, p => ({ transform: `translateY(${r3(105 * (1 - p))}%)` }));
+  // the thin lines are drawn from the top: the two uprights grow; the diagonal's sheet slides down while its picture
+  // slides up inside it by as much, so the picture stands still and is uncovered (the veil carries the same three lines)
+  $$('.hero__grid').forEach(g => $$('i', g).forEach((el, i) => {
+    const at = d + .1 + i * .12;
+    if (i < 2) { lines.push(bake(el, 1.4, 'power3.out', at, p => ({ transform: `scaleY(${r3(p)})` }))); return; }
+    lines.push(bake(el, 1.4, 'power3.out', at, p => ({ transform: `translateY(${r3(-100 * (1 - p))}%)` })),
+      bake(el, 1.4, 'power3.out', at, p => ({ transform: `translateY(${r3(100 * (1 - p))}%)` }), { pseudoElement: '::before' }));
+  }));
+  T('.head__item', .8, 'power3.out', .3, p => ({ opacity: r3(p), transform: `translateY(${r3(8 * (1 - p))}px)` }), .06);
+  T('.fx', 1, 'power3.out', .5, p => ({ opacity: r3(p), transform: `translateY(${r3(14 * (1 - p))}px)` }), .12);
+  T('.hero__scroll span', .8, 'power3.out', 1, p => ({ opacity: r3(p) }));
+  // at the end each element keeps its last state as plain style, and the finished animations are let go
+  Promise.allSettled([...keep, ...lines].map(a => a.finished)).then(() => {
+    keep.forEach(a => { Object.assign(a.el.style, a.last); a.cancel(); });
+    $$('.hero__grid').forEach(g => g.classList.add('is-in')); lines.forEach(a => a.cancel());
+    settled = true;
+  });
 }
 /* AI ART LAB pops up as on Liminal (?intro=pop), after its intro code: the name stands in the middle of the dark screen,
    turned -50 degrees about its upright in 2000px of perspective at 1.2 (on a phone -52 degrees, perspective three
@@ -108,7 +171,7 @@ function popWord(tl) {
     for (let k = 0; k < 6; k++) { gsap.set(c, { xPercent: shift(s) }); const w = seen().width; if (!(w > 0)) break; const n = Math.min(s * Math.sqrt(innerWidth * view.fill / w), cap), done = Math.abs(n - s) < .005; s = n; if (done) break; }
   }
   gsap.set(c, { transformPerspective: view.P, rotationY: view.rot, scale: s, xPercent: shift(s), transformOrigin: '50% 50%' });
-  lenis.stop(); body.classList.add('is-popping');
+  hold(true); body.classList.add('is-popping');
   // Liminal's keyframes: [percent of the three seconds, value, ease of the part that follows]
   const E = { none: 'none', in: 'power2.in', out: 'power2.out', inOut: 'power2.inOut', cubic: 'power1.inOut', holdout: 'power2.out', snap: 'power4.in', soft: 'power3.inOut' };
   const LEAD = 1.6;                                           // the I blinks alone as a terminal cursor first, then Liminal's three seconds
@@ -142,7 +205,7 @@ function popWord(tl) {
     gsap.set(c, { xPercent: per ? (innerWidth / 2 + dx * p - c0) / per : 0 });
   } }, LEAD + 3.9);
   // it lands and the real name takes over; the thin lines and the scroll come in
-  tl.add(() => { gsap.set(svg, { y: 0 }); c.remove(); lenis.start(); body.classList.remove('is-popping'); }, LEAD + 6.55);
+  tl.add(() => { gsap.set(svg, { y: 0 }); c.remove(); hold(false); body.classList.remove('is-popping'); }, LEAD + 6.55);
   return LEAD + 6.5;
 }
 function preload() {
@@ -158,7 +221,7 @@ function preload() {
     <p class="pre__note c2-sb">AI Art Lab<br>Based in Luxembourg</p>
     <p class="pre__count c2-sb">Loading <span id="pre-count">0</span>%</p>`;
   const count = $('#pre-count');
-  lenis.stop();
+  hold(true);
   const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
   tl.to(n, { v: 100, duration: 2.6, ease: 'power2.inOut', onUpdate: () => { count.textContent = Math.round(n.v); } }, 0)
     .to('.pre__line--h', { scaleX: 1, duration: 1.1, ease: 'expo.out' }, 0)
@@ -181,49 +244,64 @@ function preload() {
    writes the first sentence as it passes, then comes to rest where the page keeps its own line. Dark then
    spreads from the middle line, and the screen opens along that same line. */
 function preloadB(pre) {   // its first moment is the page's own markup (index.html), so nothing changes on screen when this starts
-  lenis.stop();
-  const v = $('.preb__v', pre), n = $('#preb-n', pre), a = $('.preb__t--a', pre), st = { p: 0 };
+  hold(true);
+  const n = $('#preb-n', pre), a = $('.preb__t--a', pre);
   const left = a.getBoundingClientRect().left, stop = innerWidth * (desktop() ? .625 : .84)   /* on phones the count still fits right of the line */;
-  const place = () => {
-    const x = st.p * stop;
-    v.style.transform = `translateX(${x}px)`; n.textContent = Math.round(st.p * 100);
-    a.style.setProperty('--x', (x - left) + 'px');                 // the words come up softly behind the line
+  /* every move eases in and out, and each one starts before the last has finished; all of them are the browser's own
+     animations (see bake), started on the same instant. A later move of the same element only takes over when it starts */
+  const all = [], later = { fill: 'forwards' };
+  const T = (sel, dur, ease, at, frame, opts) => $$(sel, pre).forEach(el => all.push(bake(el, dur, ease, at, frame, opts)));
+  T('.preb__h', 1.5, 'power3.inOut', 0, p => ({ transform: `scaleX(${r3(p)})` }));
+  T('.preb__v', 2.5, 'sine.inOut', .2, p => ({ transform: `translateX(${r3(p * stop)}px)` }));
+  T('.preb__v2', 1.3, 'power3.inOut', 2.1, p => ({ transform: `scaleY(${r3(p)})` }));
+  T('.preb__t--b span', 1.3, 'power4.out', 2.5, p => ({ transform: `translateY(${r3(140 * (1 - p))}%)` }));
+  T('.preb__t--a', .8, 'sine.inOut', 3.7, p => ({ opacity: r3(1 - p) }));
+  T('.preb__t--b span', .9, 'power3.inOut', 3.7, p => ({ transform: `translateY(${r3(-110 * p)}%)` }), later);
+  T('.preb__ink', 1.2, 'power4.inOut', 3.9, p => ({ transform: `translateY(0%) scaleY(${r3(p)})` }));
+  T('.preb__t--c span', 1.3, 'power4.out', 4.5, p => ({ transform: `translateY(${r3(140 * (1 - p))}%)` }));
+  T('.preb__t--c span', .8, 'power3.inOut', 5.6, p => ({ transform: `translateY(${r3(-110 * p)}%)` }), later);
+  T('.preb__h, .preb__v, .preb__v2', 1, 'sine.inOut', 5.8, p => ({ opacity: r3(1 - p) }), later);
+  T('.preb__ink--t', 1.6, 'power4.inOut', 5.95, p => ({ transform: `translateY(${r3(-100 * p)}%) scaleY(1)` }), later);
+  T('.preb__ink--b', 1.6, 'power4.inOut', 5.95, p => ({ transform: `translateY(${r3(100 * p)}%) scaleY(1)` }), later);
+  const clock = pre.animate(null, { duration: 7600 });   // moves nothing: it tells the time of the whole opening
+  all.push(clock);
+  const t0 = document.timeline.currentTime; all.forEach(x => { x.startTime = t0; });
+  // what only a script can do follows the clock: the count, the words coming up softly behind the line, and the two
+  // moments when the page takes over
+  const sine = gsap.parseEase('sine.inOut');
+  const marks = [[6, () => { $('.preb__paper', pre).remove(); enter(); }], [7.6, () => pre.remove()]];
+  let written = false;
+  const tick = () => {
+    const t = (clock.currentTime || 0) / 1000;
+    if (!written) {
+      const p = sine(Math.min(1, Math.max(0, (t - .2) / 2.5)));
+      n.textContent = Math.round(p * 100); a.style.setProperty('--x', (p * stop - left) + 'px');
+      written = t >= 2.7;
+    }
+    while (marks.length && t >= marks[0][0] - .001) marks.shift()[1]();
+    if (marks.length) requestAnimationFrame(tick);
   };
-  place();
-  /* every move eases in and out, and each one starts before the last has finished */
-  const tl = gsap.timeline();
-  tl.to('.preb__h', { scaleX: 1, duration: 1.5, ease: 'power3.inOut' }, 0)
-    .to(st, { p: 1, duration: 2.5, ease: 'sine.inOut', onUpdate: place }, .2)
-    .to('.preb__v2', { scaleY: 1, duration: 1.3, ease: 'power3.inOut' }, 2.1)
-    .to('.preb__t--b span', { y: 0, duration: 1.3, ease: 'power4.out' }, 2.5)
-    .to(a, { opacity: 0, duration: .8, ease: 'sine.inOut' }, 3.7)
-    .to('.preb__t--b span', { y: '-110%', duration: .9, ease: 'power3.inOut' }, 3.7)
-    .to('.preb__ink', { scaleY: 1, duration: 1.2, ease: 'power4.inOut' }, 3.9)
-    .to('.preb__t--c span', { y: 0, duration: 1.3, ease: 'power4.out' }, 4.5)
-    .to('.preb__t--c span', { y: '-110%', duration: .8, ease: 'power3.inOut' }, 5.6)
-    .to('.preb__h, .preb__v, .preb__v2', { opacity: 0, duration: 1, ease: 'sine.inOut' }, 5.8)
-    .add(() => { $('.preb__paper', pre).remove(); enter(); }, 6.0)
-    .to('.preb__ink--t', { yPercent: -100, duration: 1.6, ease: 'power4.inOut' }, 5.95)
-    .to('.preb__ink--b', { yPercent: 100, duration: 1.6, ease: 'power4.inOut' }, 5.95)
-    .add(() => pre.remove(), 7.6);
-  pre.addEventListener('click', () => tl.timeScale(4));
+  tick();
+  pre.addEventListener('click', () => all.forEach(x => { x.playbackRate = 4; }));
 }
 
 /* ------------------------------------------------------------ first screens */
 function hero() {
-  const tag = $('.hero__tag'), line = $('.hero__tagline'), heroEl = $('#hero');
+  const line = $('.hero__tagline'), wrap = $('.hero__tagwrap'), heroEl = $('#hero');
   let rise = 0;
-  const measure = () => {          // how far the lines travel until the whole tagline hangs just under the middle line
-    gsap.set(tag, { y: 0 });
-    const r = line.getBoundingClientRect(), top = r.top - $('.hero__tagwrap').getBoundingClientRect().top;
-    const gap = parseFloat(getComputedStyle(document.documentElement).fontSize) * 1.75;
-    rise = Math.max(0, top - innerHeight / 2 - gap);
+  // How far the two sentences travel until the whole tagline hangs just under the middle line. They travel with the page
+  // and then stay: their box is sticky with a top of minus this distance (styles.css), so the browser moves them itself,
+  // at the screen's full rate, where a script used to shift them on every frame.
+  const measure = () => {
+    const top = line.getBoundingClientRect().top - wrap.getBoundingClientRect().top;
+    const gap = parseFloat(getComputedStyle(root).fontSize) * 1.75, dpr = devicePixelRatio || 1;
+    rise = Math.round(Math.max(0, top - innerHeight / 2 - gap) * dpr) / dpr;   // on a whole screen pixel, so the letters rest sharp
+    heroEl.style.setProperty('--rise', rise + 'px');
   };
   measure(); ScrollTrigger.addEventListener('refreshInit', measure);
   ScrollTrigger.create({
     trigger: heroEl, start: 'top top', end: () => '+=' + rise, scrub: true,
     onUpdate: s => {
-      gsap.set(tag, { y: -rise * s.progress });
       const turn = Math.min(1, s.progress / .8);   // the diagonal is level before the tagline arrives, so the whole sentence is seen
       heroEl.style.setProperty('--angle', (212 + 148 * turn).toFixed(3) + 'deg');   // the diagonal settles into the middle line
     }
@@ -252,7 +330,7 @@ function menu() {
       it.bar.style.transform = `scaleX(${clamp((y - top + vh * .5) / h)})`;
     }
   };
-  lenis.on('scroll', tick); addEventListener('resize', tick); tick();
+  onScroll(tick); addEventListener('resize', tick); tick();
   const btn = $('.head__menu'), mm = $('#mmenu');
   btn.addEventListener('click', () => { const o = mm.classList.toggle('is-open'); btn.textContent = o ? 'Close' : 'Menu'; btn.setAttribute('aria-expanded', o); });
 }
@@ -562,7 +640,7 @@ function roadmap() {
       const open = !item.classList.contains('is-open');
       $$('.acc__item.is-open').forEach(o => { if (o !== item) { o.classList.remove('is-open'); $('.acc__head', o).setAttribute('aria-expanded', 'false'); gsap.to($('.acc__body', o), { height: 0, duration: .6, ease: 'power3.inOut' }); } });
       item.classList.toggle('is-open', open); head.setAttribute('aria-expanded', open);
-      gsap.to(bodyEl, { height: open ? 'auto' : 0, duration: .7, ease: 'power3.inOut', onComplete: () => { lenis.resize(); ScrollTrigger.refresh(); } });
+      gsap.to(bodyEl, { height: open ? 'auto' : 0, duration: .7, ease: 'power3.inOut', onComplete: () => { if (smooth) lenis.resize(); ScrollTrigger.refresh(); } });
     });
   });
 }
@@ -737,7 +815,7 @@ function codeWordmark(f, logo) {
 }
 
 hero(); if (FILM) film(); menu(); stewart(); roadmap();
-addEventListener('load', () => { lenis.resize(); if (!body.classList.contains('is-loading')) ScrollTrigger.refresh(); });   // while the opening is up, enter() measures
+addEventListener('load', () => { if (smooth) lenis.resize(); if (!body.classList.contains('is-loading')) ScrollTrigger.refresh(); });   // while the opening is up, enter() measures
 // The opening starts when the fonts are in and, if its files have come by then, the film has been built: the page stands
 // still on the opening's first moment while that happens, so no stutter is seen. The film's files get at most FILM_WAIT
 // after the fonts; if they are later, the opening goes ahead and the film is built once the first screen is at rest.

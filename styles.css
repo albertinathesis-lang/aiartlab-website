@@ -32,7 +32,7 @@ html{font-size:clamp(var(--fs-min),calc(16 / var(--vw) * 100vw),var(--fs-max)); 
   font-family:Switzer,"Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--c-dark);background:var(--c-light);
   transition:--c-light var(--t),--c-dark var(--t),--paper var(--t),--ink var(--t);scrollbar-width:none}
 html::-webkit-scrollbar{display:none}
-html.lenis{height:auto}.lenis.lenis-smooth{scroll-behavior:auto}.lenis.lenis-stopped{overflow:hidden}
+html.lenis{height:auto}.lenis.lenis-smooth{scroll-behavior:auto}.lenis.lenis-stopped,html.is-held{overflow:hidden}
 body{line-height:1;overscroll-behavior:none}
 body.is-loading{overflow:hidden;height:100lvh}
 a,button{all:unset;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -109,14 +109,21 @@ ul{list-style:none}img,svg{display:block}
 .hero{position:relative}
 .hero:after{content:"";display:block;height:calc(50lvh + 10.75rem + var(--tl) * 3.5)}
 .hero__grid{position:sticky;top:0;height:100lvh;margin-bottom:-100lvh;mix-blend-mode:difference;pointer-events:none}
-.hero__grid i{position:absolute;top:0;height:100%;background:var(--line-hi);clip-path:inset(0 0 100% 0)}
+.hero__grid i{position:absolute;top:0;height:100%;background:var(--line-hi);transform:scaleY(0);transform-origin:top}   /* drawn from the top as the first screen comes in (main.js, enter) */
 .hero__grid i:first-child{left:12.5%;width:.0625rem}
 .hero__grid i:nth-child(2){left:62.5%;width:.0625rem}
-.hero__grid i:nth-child(3){left:0;width:100%;background:linear-gradient(var(--angle,180deg),transparent calc(50% - .03125rem),var(--line-hi) calc(50% - .03125rem),var(--line-hi) calc(50% + .03125rem),transparent calc(50% + .03125rem))}
-.hero__tagwrap{position:sticky;top:0;height:100lvh;margin-bottom:-100lvh;overflow:hidden;pointer-events:none;
-  
-  -webkit-mask-image:linear-gradient(var(--angle,180deg),#000 50%,transparent 50%);mask-image:linear-gradient(var(--angle,180deg),#000 50%,transparent 50%)}
-.hero__tag{padding-top:calc(394 / 800 * 100lvh);will-change:transform}
+.hero__grid i:nth-child(3){left:0;width:100%;background:none;overflow:hidden;transform:translateY(-100%)}   /* the diagonal: a sheet that slides down while its picture slides up inside it, so the line is uncovered from the top */
+.hero__grid i:nth-child(3):before{content:"";position:absolute;inset:0;transform:translateY(100%);background:linear-gradient(var(--angle,180deg),transparent calc(50% - .03125rem),var(--line-hi) calc(50% - .03125rem),var(--line-hi) calc(50% + .03125rem),transparent calc(50% + .03125rem))}
+.hero__grid.is-in i,.hero__grid.is-in i:before{transform:none}
+/* The two sentences are part of the page for the first stretch of the scroll and then stay where they are: their box is
+   sticky with a negative top (--rise, measured in main.js), so the browser moves them itself, at the screen's full rate
+   (a script used to shift them on every frame, which Safari in Low Power Mode draws at half rate). The veil in front of
+   them hides what lies past the diagonal: it is the page's ground with the same three thin lines, cut to the far side. */
+.hero__tagwrap{position:sticky;top:calc(-1 * var(--rise,0px));height:calc(100lvh + var(--rise,0px));margin-bottom:calc(-100lvh - var(--rise,0px));overflow:hidden;pointer-events:none}
+.hero__veil{position:sticky;top:0;height:100lvh;margin-bottom:-100lvh;pointer-events:none;background:var(--c-light);
+  -webkit-mask-image:linear-gradient(var(--angle,180deg),transparent 50%,#000 50%);mask-image:linear-gradient(var(--angle,180deg),transparent 50%,#000 50%)}
+.hero__veil .hero__grid{position:absolute;inset:0;height:auto;margin:0}
+.hero__tag{padding-top:calc(394 / 800 * 100lvh)}
 .hero__desc-box{grid-column:6/9;height:calc(406 / 800 * 100lvh);margin:0 var(--half)}
 .hero__tagline{grid-column:1/6;margin:9.75rem var(--half) 0 auto;text-align:end;white-space:nowrap;font-size:min(6.125rem,calc((62.5vw - 2rem) / 8.75),calc((50lvh - 3rem) / 2.64))}   /* .h2, held inside its five columns (the longest line is 8.6 em) and inside the lower half of a short window (three lines are 2.64 em) */
 @media (min-width:1024px){.hero__desc br.m{display:none}.hero__desc{font-size:min(2.0625rem,2.3vw)}}   /* the sentence has two sets of line breaks: three lines here, four short ones on phones and tablets; on the narrowest web screens its size follows the width, so its last line stays above the diagonal */
