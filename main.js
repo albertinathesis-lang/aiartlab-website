@@ -53,13 +53,15 @@ gsap.ticker.lagSmoothing(0);
 const hold = on => { root.classList.toggle('is-held', on); if (smooth) { if (on) lenis.stop(); else lenis.start(); } };   // no scrolling while an opening plays
 const scrollTo = to => {
   if (smooth) { lenis.scrollTo(to, { duration: 1.4 }); return; }
+  glide.finish();
   window.scrollTo({ top: typeof to === 'number' ? to : to.getBoundingClientRect().top + scrollY, behavior: reduced ? 'auto' : 'smooth' });
 };
-function goNative() {
+function goNative(pace) {
   if (!smooth) return;
   smooth = false; gsap.ticker.remove(lenisRaf); lenis.destroy();
   scrollFns.forEach(fn => addEventListener('scroll', fn, { passive: true }));
   root.classList.add('is-native');
+  glide.watch(pace);
 }
 { // the pace of the frames: the middle one of every 20 gaps; a hidden page (no frames, or one a second) is not counted
   let last = 0; const gaps = [];
@@ -67,11 +69,161 @@ function goNative() {
     if (!smooth) return;
     const gap = t - last; last = t;
     if (gap > 0 && gap < 250 && document.visibilityState === 'visible') gaps.push(gap);
-    if (gaps.length >= 20) { const mid = gaps.sort((a, b) => a - b)[10]; gaps.length = 0; if (mid > 25) { goNative(); return; } }
+    if (gaps.length >= 20) { const mid = gaps.sort((a, b) => a - b)[10]; gaps.length = 0; if (mid > 25) { goNative(mid); return; } }
     requestAnimationFrame(beat);
   };
   requestAnimationFrame(beat);
 }
+/* ------------------------------------------------------------ a wheel mouse, once the browser scrolls by itself
+   A trackpad or a Magic Mouse scrolls evenly on its own. A wheel mouse sends one jump per notch and Safari shows each
+   jump as it comes, so the page moves in steps. Lenis used to hide that, but from a script (see above). Here the
+   browser hides it itself, so Safari draws it at the screen's full rate in Low Power Mode too (filmed there, Dec 2026;
+   .claude/preview/viewer/lab-wheel.html is the test bench and also holds what failed: Safari's own smooth scrolling
+   lasts 0.2 s at most and pulses, slides the browser adds up run at half rate, a slide that is replaced stalls for
+   two frames):
+   - the page jumps at once, as it would by itself, and in the same picture is shifted back by the same distance with
+     plain styles: .page by a transform, and every sticky box through its own top (or bottom), so the browser keeps
+     that box where it stood;
+   - slides run by the browser then pay the shift back: one on <main> for all that travels with the page, and one on
+     each sticky box for the way it has to go meanwhile (none while it travels with the page, the page's own way back
+     while it is pinned);
+   - a running slide is never interrupted: the next one is handed over with a start a few frames ahead and begins
+     exactly where the running one will be at that moment;
+   - where the page looks to be follows the real scroll position the way Lenis's easing does, each notch blended in
+     over a tenth of a second, so that a slide picked up a frame late makes no step.
+   Everything that reads the scroll position (ScrollTrigger, the menu) asks look(), which is that place.
+   Where the box that lets go of its pinned place does so between two sixtieths of a second, it is up to a quarter of
+   that frame's way off for that one frame (2px at a fast spin): not seen.
+   ?glide in the address switches all of this on in any browser, for testing. */
+const glide = (() => {
+  const EASE = 6.3, DUR = 1300, N = 78, RAMP = 100;   // Lenis's pull (its lerp of 0.1 a frame); a slide's length in ms and in sixtieths of a second; the blending-in of a notch
+  const page = $('#top'), main = $('.main'), boxMain = { el: main, chain: [] };
+  let lead = 66, on = false, any = false, going = false, U0 = 0, T = 0, end = 0, pend = 0, asked = false, segs = [], ramps = [], sticks = null;
+  const docTop = el => el.getBoundingClientRect().top + scrollY;
+  // every sticky box and the two places it can be held between: asked of the browser, with a top (or bottom) far out either way
+  const measure = () => {
+    sticks = $$('*', page).filter(el => { const cs = getComputedStyle(el); return cs.position === 'sticky' && (cs.top !== 'auto' || cs.bottom !== 'auto'); }).map(el => {
+      const cs = getComputedStyle(el), side = cs.top !== 'auto' ? 'top' : 'bottom', inset = parseFloat(cs[side]) || 0;
+      el.style[side] = '-1000000px'; const a = docTop(el); el.style[side] = '1000000px'; const b = docTop(el); el.style[side] = '';
+      return { el, side, inset, lo: Math.min(a, b), hi: Math.max(a, b), h: el.offsetHeight, out: !main.contains(el), chain: [] };
+    });
+  };
+  const at = (o, y) => Math.max(o.lo, Math.min(o.hi, o.side === 'top' ? y + o.inset : y + innerHeight - o.inset - o.h));   // where a sticky box stands when the page is at y
+  const blend = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  const aim = t => { let a = T; for (const r of ramps) a -= r.m * (1 - blend((t - r.at) / RAMP)); return a; };
+  const where = t => {   // the place the page looks to be at, at a time on the document's clock
+    for (let i = segs.length - 1; i >= 0; i--) {
+      const g = segs[i]; if (t < g.at && i) continue;
+      const x = Math.max(0, Math.min(N, (t - g.at) / DUR * N)), j = Math.min(N - 1, x | 0);
+      return g.ys[j] + (g.ys[j + 1] - g.ys[j]) * (x - j);
+    }
+    return T;
+  };
+  const slide = (o, ys, begin, now) => {
+    const a = o.el.animate(ys.map(y => ({ translate: `0px ${y.toFixed(2)}px` })), { duration: DUR, easing: 'linear', fill: 'forwards' });
+    a.startTime = begin; o.chain.push(a);
+    while (o.chain.length > 2 && now > o.chain[1].startTime + 200) o.chain.shift().cancel();   // slides long since taken over
+  };
+  const tell = () => { ScrollTrigger.update(); scrollFns.forEach(fn => fn()); };
+  const finish = quiet => {   // straight to rest: every shift and slide off
+    if (!going) return;
+    going = false; pend = 0;
+    for (const o of [boxMain, ...sticks]) o.chain.splice(0).forEach(a => a.cancel());
+    for (const o of sticks) o.el.style[o.side] = '';
+    page.style.transform = ''; segs = []; ramps = [];
+    if (!quiet) tell();
+  };
+  const loop = () => {
+    if (!going) return;
+    const g = segs[segs.length - 1];
+    if (!asked && document.timeline.currentTime > g.at + DUR + 50) { finish(); return; }
+    tell(); requestAnimationFrame(loop);
+  };
+  const apply = () => {   // on a frame: the notches that came since the last one
+    asked = false;
+    if (!going) end = root.scrollHeight - innerHeight;   // taken at rest: the shift below makes the page longer while it lasts
+    const now = document.timeline.currentTime, to = Math.max(0, Math.min(end, scrollY + pend)); pend = 0;
+    if (Math.abs(to - scrollY) < .5) return;   // nowhere to go (the page's top or end): the slides under way run out
+    if (!going) {
+      if (!sticks) measure();
+      going = true; U0 = T = scrollY; segs = []; ramps = []; requestAnimationFrame(loop);
+    }
+    const begin = now + lead, y0 = segs.length ? where(begin) : T;
+    window.scrollTo({ top: to, behavior: 'instant' });
+    const m = scrollY - T; T = scrollY;
+    ramps = ramps.filter(r => begin < r.at + RAMP); if (m) ramps.push({ at: begin, m });
+    const ys = [y0], dt = DUR / N, f = 1 - Math.exp(-EASE * dt / 1000);
+    for (let i = 0; i < N; i++) ys.push(ys[i] + (aim(begin + (i + .5) * dt) - ys[i]) * f);
+    ys[N] = T; segs.push({ at: begin, ys }); if (segs.length > 8) segs.shift();
+    const d = T - U0;
+    page.style.transform = d ? `translateY(${d}px)` : '';
+    slide(boxMain, ys.map(y => U0 - y), begin, now);
+    for (const o of sticks) {
+      o.el.style[o.side] = (o.side === 'top' ? o.inset - d : o.inset + d) + 'px';
+      const p0 = at(o, U0), way = ys.map(y => at(o, y) - p0 + (o.out ? U0 - y : 0));
+      if (o.chain.length || way.some(y => Math.abs(y) > .01)) slide(o, way, begin, now);
+    }
+  };
+  // Whose wheel is it? The page takes the wheel unless it is plainly a trackpad or a Magic Mouse, which scroll evenly
+  // by themselves and are best left to the browser. Those send whole pixels (or halves and quarters) of every size.
+  // A wheel mouse on a Mac is counted in lines, tenths of a line and more as it is spun faster, 40px to the line, and
+  // arrives as uneven fractions of a pixel (4.0002, 12.0007). So: an uneven fraction says wheel mouse; a whole, half
+  // or quarter number that is no multiple of 4 says trackpad; a multiple of 4 says nothing and leaves it as it was.
+  // Before anything is known it counts as a wheel mouse: a mouse that is not recognised would scroll in steps, while
+  // a trackpad that is taken for a moment only loses its first touch.
+  let pad = false, seen = false, taking = null;
+  const judge = e => {
+    const d = Math.abs(e.deltaY);
+    if (any || e.deltaMode !== 0 || !d) return;
+    if ((d * 4) % 1) pad = false; else if (d % 4) pad = true;
+  };
+  // The two boxes keep their own layers while the page takes the wheel. A layer is a group of its own for the
+  // difference blending of the header and the grid lines, so <main> gets the page's ground to blend with. Only in the
+  // wide layout: a shifted .page would carry the phone menu, which is fixed to the screen, along with it.
+  const layers = () => {
+    const wide = desktop() && seen && !pad;
+    root.classList.toggle('is-wheel', wide);   // the stylesheet then leaves the diagonal's turn to the script (styles.css, "The diagonal where…")
+    page.style.willChange = wide ? 'transform' : ''; main.style.willChange = wide ? 'translate' : '';
+    main.style.background = wide ? getComputedStyle(root).backgroundColor : '';
+  };
+  // one wheel listener at a time: the one that takes the wheel (the browser then waits for it at every notch), or one
+  // that only looks on, so that a trackpad keeps the browser's own scrolling untouched
+  const listen = () => {
+    const take = on && desktop() && !pad;
+    if (take === taking) return; taking = take;
+    removeEventListener('wheel', take ? spot : wheel);
+    addEventListener('wheel', take ? wheel : spot, { passive: !take });
+  };
+  const wheel = e => {
+    if (e.ctrlKey || !e.cancelable) return;
+    judge(e);
+    if (pad) { finish(); layers(); listen(); return; }
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || root.classList.contains('is-held')) return;
+    e.preventDefault();
+    if (!seen) { seen = true; layers(); }
+    pend += e.deltaY * (e.deltaMode === 1 ? 100 / 6 : e.deltaMode === 2 ? innerHeight : 1);   // lines and pages as Lenis counts them
+    if (!asked) { asked = true; requestAnimationFrame(apply); }
+  };
+  const spot = e => { judge(e); if (!pad) { listen(); layers(); } };
+  ScrollTrigger.addEventListener('refreshInit', () => { finish(true); sticks = null; });
+  return {
+    finish,
+    look: () => going ? where(document.timeline.currentTime) : scrollY,
+    watch(pace) {
+      if (reduced || on) return; on = true;
+      lead = Math.max(66, Math.round((pace || 33) * 2));
+      addEventListener('scroll', () => { if (going && Math.abs(scrollY - T) > 1) finish(); }, { passive: true });   // scrolled some other way (keys, a trackpad, the scroll bar)
+      document.addEventListener('visibilitychange', () => finish());
+      ScrollTrigger.addEventListener('refresh', () => { layers(); listen(); if (!going && seen && !pad) measure(); });
+      listen();
+    },
+    force() { any = true; pad = false; listen(); }
+  };
+})();
+const look = glide.look;
+ScrollTrigger.scrollerProxy(window, { scrollTop(y) { if (arguments.length) { glide.finish(true); window.scrollTo(0, y); } return look(); } });
+{ const test = new URLSearchParams(location.search).get('glide'); if (test != null) { goNative(33); if (test !== 'watch') glide.force(); } }   // ?glide=watch: only as in Low Power Mode, the wheel still judged
+
 document.addEventListener('click', e => {   // one handler for every in-page link, also those the footers build later
   const a = e.target.closest('a[href^="#"]'); if (!a) return;
   const id = a.getAttribute('href'); if (id.length < 2) { e.preventDefault(); return; }
@@ -299,13 +451,16 @@ function hero() {
     heroEl.style.setProperty('--rise', rise + 'px');
   };
   measure(); ScrollTrigger.addEventListener('refreshInit', measure);
-  ScrollTrigger.create({
+  const st = ScrollTrigger.create({
     trigger: heroEl, start: 'top top', end: () => '+=' + rise, scrub: true,
     onUpdate: s => {
       const turn = Math.min(1, s.progress / .8);   // the diagonal is level before the tagline arrives, so the whole sentence is seen
       heroEl.style.setProperty('--angle', (212 + 148 * turn).toFixed(3) + 'deg');   // the diagonal settles into the middle line
     }
   });
+  // the same stretch of the scroll for the browser, where it turns the diagonal itself (styles.css, "The diagonal where…")
+  const range = () => { heroEl.style.setProperty('--turn-a', st.start + 'px'); heroEl.style.setProperty('--turn-b', Math.max(st.start + 1, st.start + (st.end - st.start) * .8) + 'px'); };
+  range(); ScrollTrigger.addEventListener('refresh', range);
   // phones and tablets: "Scroll to discover" shares the tagline's column, so it fades out in the first scroll instead of
   // running up through the sentence
   gsap.matchMedia().add('(max-width: 1023px)', () => {
@@ -319,7 +474,7 @@ function menu() {
   const topBar = $('.head__item:first-child .head__bar'), hero = $('#hero'), narrow = matchMedia('(max-width: 1023px)');
   const clamp = v => Math.min(1, Math.max(0, v));
   const tick = () => {
-    const y = scrollY, vh = innerHeight;
+    const y = look(), vh = innerHeight;
     // phones and tablets show only the first item: its bar runs the whole width and fills as the whole page is read
     if (narrow.matches) { topBar.style.transform = `scaleX(${clamp(y / (document.documentElement.scrollHeight - vh))})`; return; }
     topBar.style.transform = `scaleX(${clamp(y / (hero.offsetHeight - vh))})`;
@@ -386,9 +541,16 @@ function stewart() {
   const els = $$('.intro__mark, #intro-text, .news__mark, .news__item, .st__gh, .st__item, .st__head, .st__row, .proc__cap, .proc__lead, .acc__item');
   gsap.set(els, { opacity: 0 });
   ScrollTrigger.batch(els, { start: 'top bottom', once: true,
-    onEnter: b => gsap.fromTo(b,
-      { opacity: 0, clipPath: 'polygon(0% 100%, 100% 100%, 100% 100%, 0% 100%)' },
-      { opacity: 1, clipPath: 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)', duration: .55, stagger: .04, ease: 'power3.out', clearProps: 'clipPath' }) });
+    onEnter: b => {
+      // Where the browser scrolls natively (Low Power Mode, slow machines) a wipe is drawn at half rate: its edge then
+      // trembles against the page, which moves at the full one. A fade has no edge to tremble, so there each element
+      // just fades in. (Not an animation the browser runs by itself: that moves the element into a layer of its own,
+      // where Safari draws a photo a shade softer and keeps it so.)
+      if (!smooth && !reduced) { gsap.to(b, { opacity: 1, duration: .55, stagger: .04, ease: 'power2.out' }); return; }
+      gsap.fromTo(b,
+        { opacity: 0, clipPath: 'polygon(0% 100%, 100% 100%, 100% 100%, 0% 100%)' },
+        { opacity: 1, clipPath: 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)', duration: .55, stagger: .04, ease: 'power3.out', clearProps: 'clipPath' });
+    } });
   footer();
 }
 
@@ -702,21 +864,24 @@ function cardFooter() {
   wrap.className = 'cwrap'; team.before(wrap); wrap.append(team, f);
   f.className = 'cfoot';
   f.innerHTML = `<div class="cfoot__grid" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="cfoot__in">
+    <div class="cfoot__half"><div class="cfoot__un"><div class="cfoot__in">
       <div class="cfoot__info">
         <a class="cfoot__ln hover" href="mailto:fedra@aiartlab.lu"><span class="up"><b>Contact</b><b>Contact</b></span></a>
         <p class="cfoot__rights">All rights reserved ©AI Art Lab</p>
         <a class="cfoot__home" href="#top" aria-label="AI Art Lab, top of page"><img class="cfoot__mark" src="assets/img/aal-burst-white-hd.png" width="800" height="782" alt=""></a>
       </div>
       <div class="cfoot__logo"><svg viewBox="0 0 1000 137" preserveAspectRatio="none" role="img" aria-label="AI Art Lab"><text x="0" y="134" textLength="1000" lengthAdjust="spacingAndGlyphs">AI ART LAB</text></svg></div>
-    </div>`;
+    </div></div></div>`;
   codeCell(f);
   codeWordmark(f, $('.cfoot__logo', f));
   // the diagonal turns while the card lifts: from Team's foot at the screen's foot to Team's foot at the screen's top (the
   // page's end), level a little before the end so the whole footer is seen
   const turn = p => f.style.setProperty('--fangle', (212 + 148 * Math.min(1, p / .85)).toFixed(3) + 'deg');
   turn(0);
-  ScrollTrigger.create({ trigger: team, start: 'bottom bottom', end: 'bottom top', scrub: true, onUpdate: s => turn(s.progress) });
+  const st = ScrollTrigger.create({ trigger: team, start: 'bottom bottom', end: 'bottom top', scrub: true, onUpdate: s => turn(s.progress) });
+  // the same stretch of the scroll for the browser, where it turns the diagonal itself (styles.css, "The diagonal where…")
+  const range = () => { f.style.setProperty('--fturn-a', st.start + 'px'); f.style.setProperty('--fturn-b', Math.max(st.start + 1, st.start + (st.end - st.start) * .85) + 'px'); };
+  range(); ScrollTrigger.addEventListener('refresh', range);
 }
 const UP = '$MBNQØW@&R8GD6S9ÖOH#ÉE5UK0ÄÅA2XP34ZC%VIF17YTJL*', LOW = UP.toLowerCase().replace(/[0-9@&#$%()[\]{}|\\/?!;*^]/g, '');
 const RAMP = 'NO0A869452I3?!<>=+/:-· ';
