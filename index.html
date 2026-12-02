@@ -21,19 +21,25 @@
 <link rel="icon" type="image/png" sizes="64x64" href="assets/img/aal-icon-white-64.png">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/aal-icon-white-32.png">
 <link rel="apple-touch-icon" href="assets/img/aal-icon-white-180.png">
-<link rel="stylesheet" href="styles.css?v=102">
+<link rel="preload" href="assets/fonts/Switzer-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Switzer-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/Switzer-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=103">
+<link rel="preload" href="assets/vendor/three.min.js" as="script" fetchpriority="low">
+<link rel="preload" href="assets/film/museum-visitors.js?v=6" as="script" fetchpriority="low">
 </head>
 <body class="is-loading">
 
-<!-- ============ opening screen (after Santalarch's preloader) ============ -->
-<div class="pre" id="pre" aria-hidden="true">
-  <div class="pre__line pre__line--h"></div>
-  <div class="pre__line pre__line--v"></div>
-  <p class="pre__text pre__text--a h4"><span>In our lab we let art think</span></p>
-  <p class="pre__text pre__text--b h4"><span>with intelligence,</span></p>
-  <p class="pre__text pre__text--c h4"><span>Tomorrow is imagined first.</span></p>
-  <p class="pre__note c2-sb">AI Art Lab<br>Based in Luxembourg</p>
-  <p class="pre__count c2-sb">Loading <span id="pre-count">0</span>%</p>
+<!-- ============ opening screen: what stands here is its first moment, so the page opens on it at once and the
+     animation in main.js starts from exactly this picture (the earlier version, behind ?load=a, is built there) ============ -->
+<div class="pre pre--b" id="pre" aria-hidden="true">
+  <div class="preb__paper"></div>
+  <div class="preb__ink preb__ink--t"></div><div class="preb__ink preb__ink--b"></div>
+  <i class="preb__h"></i><i class="preb__v2"></i>
+  <i class="preb__v"><b class="c2-sb"><span id="preb-n">0</span>%</b></i>
+  <p class="preb__t preb__t--a h4">In our lab we let art think with intelligence</p>
+  <p class="preb__t preb__t--b h4"><span>to find the future no dataset holds</span></p>
+  <p class="preb__t preb__t--c h4"><span>Tomorrow is imagined first.</span></p>
 </div>
 
 <div class="page" id="top">
@@ -41,7 +47,7 @@
   <!-- ============ menu (Santalarch) ============ -->
   <header class="head" id="head">
     <nav class="head__row grid" aria-label="Main">
-      <a class="head__item" href="#top" aria-label="AI Art Lab, top of page"><img class="head__mark" src="assets/img/aal-burst-white-hd.png" alt=""><i class="head__bar"></i></a>
+      <a class="head__item" href="#top" aria-label="AI Art Lab, top of page"><img class="head__mark" src="assets/img/aal-burst-white-hd.png" width="800" height="782" alt=""><i class="head__bar"></i></a>
       <a class="head__item hover" href="#philosophy" data-sec="philosophy"><span class="up"><b>Philosophy</b><b>Philosophy</b></span><i class="head__bar"></i></a>
       <a class="head__item hover" href="#projects" data-sec="projects"><span class="up"><b>Projects</b><b>Projects</b></span><i class="head__bar"></i></a>
       <a class="head__item hover" href="#team" data-sec="team"><span class="up"><b>Team</b><b>Team</b></span><i class="head__bar"></i></a>
@@ -150,10 +156,10 @@
   </main>
 </div>
 
-<script src="assets/vendor/gsap.min.js"></script>
-<script src="assets/vendor/ScrollTrigger.min.js"></script>
-<script src="assets/vendor/lenis.min.js"></script>
-<script src="content.js?v=10"></script>
-<script src="main.js?v=107"></script>
+<script defer src="assets/vendor/gsap.min.js"></script>
+<script defer src="assets/vendor/ScrollTrigger.min.js"></script>
+<script defer src="assets/vendor/lenis.min.js"></script>
+<script defer src="content.js?v=10"></script>
+<script defer src="main.js?v=108"></script>
 </body>
 </html>

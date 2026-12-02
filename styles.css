@@ -421,7 +421,7 @@ ul{list-style:none}img,svg{display:block}
 .preb__v b{position:absolute;left:.5rem;bottom:1rem;color:#c8c8c8;font-size:.9375rem;font-weight:600;font-style:normal;letter-spacing:-.02em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
 .preb__v2{left:12.5%;top:0;width:.0625rem;height:100%;transform:scaleY(0);transform-origin:top}
 .preb__t{position:absolute;top:50%;transform:translateY(-100%);padding-bottom:.55rem;color:var(--base-light);mix-blend-mode:difference;overflow:hidden}
-.preb__t span{display:block;transform:translateY(110%)}
+.preb__t span{display:block;transform:translateY(140%)}   /* far enough down that no letter's top shows in the room left under the line (at 110% the tall letters showed as specks) */
 .preb__t--a{left:var(--pad);white-space:nowrap;--x:0px;
   -webkit-mask-image:linear-gradient(90deg,#000 calc(var(--x) - var(--band,9rem)),transparent var(--x));mask-image:linear-gradient(90deg,#000 calc(var(--x) - var(--band,9rem)),transparent var(--x))}
 .preb__t--b,.preb__t--c{left:calc(62.5% + var(--pad));max-width:calc(37.5% - 2rem)}

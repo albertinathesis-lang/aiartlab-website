@@ -54,9 +54,11 @@ document.addEventListener('click', e => {   // one handler for every in-page lin
 /* ------------------------------------------------------------ opening screen */
 const POP = new URLSearchParams(location.search).get('intro') === 'pop';   // the Liminal-style opening, set aside (1 Dec): only behind ?intro=pop; the slide up is the default
 if (POP && !reduced) body.classList.add('is-popping');   // from the start, so the header's line is hidden, not drawn out
+let settled = false, lastMove = 0;   // settled: the opening has gone and the first screen has come in; lastMove: when the page last scrolled
+lenis.on('scroll', () => { lastMove = performance.now(); });
 function enter() {
   body.classList.remove('is-loading'); lenis.start(); ScrollTrigger.refresh();
-  const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+  const tl = gsap.timeline({ defaults: { ease: 'power3.out' }, onComplete: () => { settled = true; } });
   const d = POP && !reduced ? popWord(tl) : 0;
   if (!d) tl.to('.hero__logo svg', { y: 0, duration: 1.2, ease: 'expo.out' }, 0);
   tl.to('.hero__grid i', { clipPath: 'inset(0 0 0% 0)', duration: 1.4, stagger: .12 }, d + .1)
@@ -144,9 +146,18 @@ function popWord(tl) {
   return LEAD + 6.5;
 }
 function preload() {
-  const pre = $('#pre'), count = $('#pre-count'), n = { v: 0 };
+  const pre = $('#pre'), n = { v: 0 };
   if (reduced || location.hash === '#nointro') { pre.remove(); enter(); return; }
   if (new URLSearchParams(location.search).get('load') !== 'a') { preloadB(pre); return; }   // the first version stays behind ?load=a
+  pre.classList.remove('pre--b');   // the page carries the second version's first moment; the first version puts its own in its place
+  pre.innerHTML = `
+    <div class="pre__line pre__line--h"></div><div class="pre__line pre__line--v"></div>
+    <p class="pre__text pre__text--a h4"><span>In our lab we let art think</span></p>
+    <p class="pre__text pre__text--b h4"><span>with intelligence,</span></p>
+    <p class="pre__text pre__text--c h4"><span>Tomorrow is imagined first.</span></p>
+    <p class="pre__note c2-sb">AI Art Lab<br>Based in Luxembourg</p>
+    <p class="pre__count c2-sb">Loading <span id="pre-count">0</span>%</p>`;
+  const count = $('#pre-count');
   lenis.stop();
   const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
   tl.to(n, { v: 100, duration: 2.6, ease: 'power2.inOut', onUpdate: () => { count.textContent = Math.round(n.v); } }, 0)
@@ -169,16 +180,7 @@ function preload() {
    The thin lines do the work. A vertical line crosses the screen as the count: it carries the number and
    writes the first sentence as it passes, then comes to rest where the page keeps its own line. Dark then
    spreads from the middle line, and the screen opens along that same line. */
-function preloadB(pre) {
-  pre.classList.add('pre--b');
-  pre.innerHTML = `
-    <div class="preb__paper"></div>
-    <div class="preb__ink preb__ink--t"></div><div class="preb__ink preb__ink--b"></div>
-    <i class="preb__h"></i><i class="preb__v2"></i>
-    <i class="preb__v"><b class="c2-sb"><span id="preb-n">0</span>%</b></i>
-    <p class="preb__t preb__t--a h4">In our lab we let art think with intelligence</p>
-    <p class="preb__t preb__t--b h4"><span>to find the future no dataset holds</span></p>
-    <p class="preb__t preb__t--c h4"><span>Tomorrow is imagined first.</span></p>`;
+function preloadB(pre) {   // its first moment is the page's own markup (index.html), so nothing changes on screen when this starts
   lenis.stop();
   const v = $('.preb__v', pre), n = $('#preb-n', pre), a = $('.preb__t--a', pre), st = { p: 0 };
   const left = a.getBoundingClientRect().left, stop = innerWidth * (desktop() ? .625 : .84)   /* on phones the count still fits right of the line */;
@@ -570,18 +572,32 @@ function roadmap() {
    its visitors walk the galleries, then every dot lifts off and re-forms as a city with crowds, which at the end a sweep
    dissolves from the top down; two project cards come and go). three.js and the film load only here. The earlier list stays behind ?projects=list. */
 const FILM = new URLSearchParams(location.search).get('projects') !== 'list';   // the film is Projects (default since 1 Dec); the earlier list stays behind ?projects=list
+let filmMake = null, filmFetched = Promise.resolve();
 function film() {
   const sec = $('#projects');
   sec.className = 'film';
   sec.innerHTML = '<div class="film__stage"><h2 class="copy film__mark">Projects</h2></div>';
   const stage = $('.film__stage', sec);
+  const THREE_SRC = 'assets/vendor/three.min.js', FILM_SRC = 'assets/film/museum-visitors.js?v=6';
   const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.dataset.manual = ''; s.onload = ok; s.onerror = no; body.appendChild(s); });
-  // three.js (608 KB) and the film load only when Projects is about one and a half screens away, not with the page
-  const start = () => load('assets/vendor/three.min.js')
-    .then(() => load('assets/film/museum-visitors.js?v=5'))
+  // Setting the film up holds the page still for a moment (a quarter of a second on a laptop, more on a phone). It used to
+  // happen as Projects came near, which is in the middle of the visitor's first scroll, and showed as a stutter. Now the
+  // two files (three.js, 608 KB, and the film) are fetched with the page (the <link rel="preload"> lines in index.html)
+  // but not run; they are run and the film is built behind the opening screen, before it starts to move (see the end of
+  // this file). Should they arrive too late for that, the film is built once the first screen has come in and the page
+  // is at rest, and at the latest as Projects comes near, as before.
+  const got = src => new Promise(ok => {   // settles when a file the page preloads has arrived
+    const l = $(`link[rel="preload"][href="${src}"]`);
+    if (!l || performance.getEntriesByName(l.href).some(e => e.responseEnd)) { ok(); return; }
+    l.addEventListener('load', ok); l.addEventListener('error', ok);
+  });
+  filmFetched = Promise.all([got(THREE_SRC), got(FILM_SRC)]);
+  let making = null;
+  filmMake = () => making || (making = load(THREE_SRC)
+    .then(() => load(FILM_SRC))
     .then(() => { window.MuseumVisitors.embed(sec, stage, { theme: 'Light' }); })
-    .catch(e => console.error('film', e));
-  const near = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { near.disconnect(); start(); } }, { rootMargin: '150% 0px' });
+    .catch(e => console.error('film', e)));
+  const near = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { near.disconnect(); filmMake(); } }, { rootMargin: '150% 0px' });
   near.observe(sec);
   ScrollTrigger.refresh();
 }
@@ -612,7 +628,7 @@ function cardFooter() {
       <div class="cfoot__info">
         <a class="cfoot__ln hover" href="mailto:fedra@aiartlab.lu"><span class="up"><b>Contact</b><b>Contact</b></span></a>
         <p class="cfoot__rights">All rights reserved ©AI Art Lab</p>
-        <a class="cfoot__home" href="#top" aria-label="AI Art Lab, top of page"><img class="cfoot__mark" src="assets/img/aal-burst-white-hd.png" alt=""></a>
+        <a class="cfoot__home" href="#top" aria-label="AI Art Lab, top of page"><img class="cfoot__mark" src="assets/img/aal-burst-white-hd.png" width="800" height="782" alt=""></a>
       </div>
       <div class="cfoot__logo"><svg viewBox="0 0 1000 137" preserveAspectRatio="none" role="img" aria-label="AI Art Lab"><text x="0" y="134" textLength="1000" lengthAdjust="spacingAndGlyphs">AI ART LAB</text></svg></div>
     </div>`;
@@ -721,7 +737,18 @@ function codeWordmark(f, logo) {
 }
 
 hero(); if (FILM) film(); menu(); stewart(); roadmap();
-addEventListener('load', () => { lenis.resize(); ScrollTrigger.refresh(); });
-(document.fonts ? document.fonts.ready : Promise.resolve()).then(() => { ScrollTrigger.refresh(); preload(); });
+addEventListener('load', () => { lenis.resize(); if (!body.classList.contains('is-loading')) ScrollTrigger.refresh(); });   // while the opening is up, enter() measures
+// The opening starts when the fonts are in and, if its files have come by then, the film has been built: the page stands
+// still on the opening's first moment while that happens, so no stutter is seen. The film's files get at most FILM_WAIT
+// after the fonts; if they are later, the opening goes ahead and the film is built once the first screen is at rest.
+const FILM_WAIT = 1500, wait = ms => new Promise(ok => setTimeout(ok, ms));
+const atRest = fn => { const t = () => { if (settled && performance.now() - lastMove > 400) fn(); else setTimeout(t, 200); }; t(); };
+(document.fonts ? document.fonts.ready : Promise.resolve())
+  .then(() => filmMake && Promise.race([filmFetched.then(() => true), wait(FILM_WAIT)]))
+  .then(inTime => { if (inTime) return Promise.race([filmMake(), wait(2500)]); if (filmMake) filmFetched.then(() => atRest(filmMake)); })   // (the 2.5 s is only a guard: built from files already here, the film takes a fraction of that)
+  .then(() => {
+    ScrollTrigger.refresh();
+    requestAnimationFrame(() => requestAnimationFrame(preload));   // on a fresh frame, so the time the film took is not counted into the opening's first step
+  });
 portraits();
 })();

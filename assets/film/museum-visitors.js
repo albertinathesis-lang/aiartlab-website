@@ -1,4 +1,4 @@
-/*! Museum Visitors — scroll-driven three.js scene. (AI Art Lab copy: embed() added, Light paper #f0f0f0, the page background left alone, rests off screen; the original is museum-visitors.original.js)
+/*! Museum Visitors — scroll-driven three.js scene. (AI Art Lab copy: embed() added, Light paper #f0f0f0, the page background left alone, rests off screen, draws once when made; the original is museum-visitors.original.js)
  *  Museum Visitors — scroll-driven three.js scene. Requires three.js r147 (global THREE) loaded first.
  * Usage: <script src="https://unpkg.com/three@0.147.0/build/three.min.js"></script>
  *        <script src="museum-visitors.js"></script>            (auto-mounts on <body>)
@@ -987,9 +987,7 @@ function createApp(el, getOpts, hintEl, onFrame) {
     cw = w; ch = h; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); U.uPR.value = PR * h / 1080; };
   window.addEventListener('resize', resize); const ro = window.ResizeObserver ? new ResizeObserver(resize) : null; if (ro) ro.observe(el); resize();
   let Td = null, last = performance.now(), raf = 0, key = '';
-  const loop = () => {
-    raf = requestAnimationFrame(loop);
-    if (getOpts().active && !getOpts().active()) return;   // embedded: rests while its section is off screen
+  const draw = () => {
     resize(); if (!cw || !ch) return;
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
     const o = getOpts(), k = o.theme + '|' + o.people; if (k !== key) { key = k; applyTheme(o); }
@@ -1001,6 +999,12 @@ function createApp(el, getOpts, hintEl, onFrame) {
     if (onFrame) onFrame(Td);
     renderer.clear(); renderer.render(sOcc, cam); renderer.render(sPpl, cam); renderer.render(sLin, cam);
   };
+  const loop = () => {
+    raf = requestAnimationFrame(loop);
+    if (getOpts().active && !getOpts().active()) return;   // embedded: rests while its section is off screen
+    draw();
+  };
+  if (getOpts().active) draw();   // AAL: embedded, one picture is drawn at once while still off screen, so the graphics card builds its programs here and not in the first frame the visitor sees
   loop();
   return { dispose() { cancelAnimationFrame(raf); window.removeEventListener('resize', resize); if (ro) ro.disconnect(); renderer.dispose(); if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement); } };
 }
