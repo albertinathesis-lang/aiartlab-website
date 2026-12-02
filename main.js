@@ -44,6 +44,12 @@ $$('.swap b').forEach(b => { b.innerHTML = [...b.textContent].map((c, i) => `<sp
    browser scrolls by itself. Everything below goes through hold / scrollTo / onScroll, which work either way. */
 const lenis = new Lenis();
 let smooth = true;                                   // false once the browser scrolls by itself
+// Where the stylesheet turns the diagonals itself (styles.css, "The diagonal where…": the same three conditions) the
+// script leaves them alone: it only remembers how far each has turned, and writes that down when the turn is its own
+// again (a wheel mouse, see layers below). Not a single style is then set while a finger scrolls.
+const TURNS = !!(window.CSS && CSS.supports && CSS.supports('(animation-timeline:scroll()) and (top:round(down,1cqh,1px)) and (color:color-mix(in srgb,red 20%,transparent))'));
+const ownTurn = () => TURNS && !smooth && !root.classList.contains('is-wheel');
+const turnFns = [];
 const scrollFns = [];
 const onScroll = fn => { scrollFns.push(fn); lenis.on('scroll', fn); };
 const lenisRaf = t => lenis.raf(t * 1000);
@@ -64,12 +70,16 @@ function goNative(pace) {
   glide.watch(pace);
 }
 { // the pace of the frames: the middle one of every 20 gaps; a hidden page (no frames, or one a second) is not counted
+  // Phones and tablets go the same way after the first 20 frames, whatever their pace: a finger scrolls the page natively
+  // anyway (Lenis only eases a wheel), at up to 120 pictures a second, and a script is called 60 times a second at most.
+  // So there, what follows the scroll is left to the browser from the start (styles.css, "The diagonal where…").
+  const finger = matchMedia('(hover: none) and (pointer: coarse)').matches;
   let last = 0; const gaps = [];
   const beat = t => {
     if (!smooth) return;
     const gap = t - last; last = t;
     if (gap > 0 && gap < 250 && document.visibilityState === 'visible') gaps.push(gap);
-    if (gaps.length >= 20) { const mid = gaps.sort((a, b) => a - b)[10]; gaps.length = 0; if (mid > 25) { goNative(mid); return; } }
+    if (gaps.length >= 20) { const mid = gaps.sort((a, b) => a - b)[10]; gaps.length = 0; if (mid > 25 || finger) { goNative(mid); return; } }
     requestAnimationFrame(beat);
   };
   requestAnimationFrame(beat);
@@ -183,6 +193,7 @@ const glide = (() => {
   const layers = () => {
     const wide = desktop() && seen && !pad;
     root.classList.toggle('is-wheel', wide);   // the stylesheet then leaves the diagonal's turn to the script (styles.css, "The diagonal where…")
+    turnFns.forEach(fn => fn());
     page.style.willChange = wide ? 'transform' : ''; main.style.willChange = wide ? 'translate' : '';
     main.style.background = wide ? getComputedStyle(root).backgroundColor : '';
   };
@@ -451,13 +462,16 @@ function hero() {
     heroEl.style.setProperty('--rise', rise + 'px');
   };
   measure(); ScrollTrigger.addEventListener('refreshInit', measure);
+  let turned = 0;
+  const setAngle = () => heroEl.style.setProperty('--angle', (212 + 148 * turned).toFixed(3) + 'deg');   // the diagonal settles into the middle line
   const st = ScrollTrigger.create({
     trigger: heroEl, start: 'top top', end: () => '+=' + rise, scrub: true,
     onUpdate: s => {
-      const turn = Math.min(1, s.progress / .8);   // the diagonal is level before the tagline arrives, so the whole sentence is seen
-      heroEl.style.setProperty('--angle', (212 + 148 * turn).toFixed(3) + 'deg');   // the diagonal settles into the middle line
+      turned = Math.min(1, s.progress / .8);   // the diagonal is level before the tagline arrives, so the whole sentence is seen
+      if (!settled || !ownTurn()) setAngle();   // (until the first screen has come in, the drawn diagonal is the script's everywhere)
     }
   });
+  turnFns.push(setAngle);
   // the same stretch of the scroll for the browser, where it turns the diagonal itself (styles.css, "The diagonal where…")
   const range = () => { heroEl.style.setProperty('--turn-a', st.start + 'px'); heroEl.style.setProperty('--turn-b', Math.max(st.start + 1, st.start + (st.end - st.start) * .8) + 'px'); };
   range(); ScrollTrigger.addEventListener('refresh', range);
@@ -864,24 +878,24 @@ function cardFooter() {
   wrap.className = 'cwrap'; team.before(wrap); wrap.append(team, f);
   f.className = 'cfoot';
   f.innerHTML = `<div class="cfoot__grid" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="cfoot__half"><div class="cfoot__un"><div class="cfoot__in">
+    <div class="cfoot__in">
       <div class="cfoot__info">
         <a class="cfoot__ln hover" href="mailto:fedra@aiartlab.lu"><span class="up"><b>Contact</b><b>Contact</b></span></a>
         <p class="cfoot__rights">All rights reserved ©AI Art Lab</p>
         <a class="cfoot__home" href="#top" aria-label="AI Art Lab, top of page"><img class="cfoot__mark" src="assets/img/aal-burst-white-hd.png" width="800" height="782" alt=""></a>
       </div>
       <div class="cfoot__logo"><svg viewBox="0 0 1000 137" preserveAspectRatio="none" role="img" aria-label="AI Art Lab"><text x="0" y="134" textLength="1000" lengthAdjust="spacingAndGlyphs">AI ART LAB</text></svg></div>
-    </div></div></div>`;
+    </div><div class="cfoot__half"></div>`;
   codeCell(f);
   codeWordmark(f, $('.cfoot__logo', f));
   // the diagonal turns while the card lifts: from Team's foot at the screen's foot to Team's foot at the screen's top (the
   // page's end), level a little before the end so the whole footer is seen
-  const turn = p => f.style.setProperty('--fangle', (212 + 148 * Math.min(1, p / .85)).toFixed(3) + 'deg');
-  turn(0);
-  const st = ScrollTrigger.create({ trigger: team, start: 'bottom bottom', end: 'bottom top', scrub: true, onUpdate: s => turn(s.progress) });
-  // the same stretch of the scroll for the browser, where it turns the diagonal itself (styles.css, "The diagonal where…")
-  const range = () => { f.style.setProperty('--fturn-a', st.start + 'px'); f.style.setProperty('--fturn-b', Math.max(st.start + 1, st.start + (st.end - st.start) * .85) + 'px'); };
-  range(); ScrollTrigger.addEventListener('refresh', range);
+  let lifted = 0;
+  const turn = () => f.style.setProperty('--fangle', (212 + 148 * Math.min(1, lifted / .85)).toFixed(3) + 'deg');
+  turn();
+  ScrollTrigger.create({ trigger: team, start: 'bottom bottom', end: 'bottom top', scrub: true, onUpdate: s => { lifted = s.progress; if (!ownTurn()) turn(); } });
+  turnFns.push(turn);
+  // (where the browser turns the diagonal itself, the stylesheet gives the same stretch: the page's last screen; styles.css, "The diagonal where…")
 }
 const UP = '$MBNQØW@&R8GD6S9ÖOH#ÉE5UK0ÄÅA2XP34ZC%VIF17YTJL*', LOW = UP.toLowerCase().replace(/[0-9@&#$%()[\]{}|\\/?!;*^]/g, '');
 const RAMP = 'NO0A869452I3?!<>=+/:-· ';
