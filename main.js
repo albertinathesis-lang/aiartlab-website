@@ -288,6 +288,23 @@ const bake = (el, dur, ease, at, frame, opts) => {
   a.el = el; a.last = K[n];
   return a;
 };
+/* A move that is to run while the page's script is busy must be the browser's own from the opening's first instant.
+   Safari's engine hands an animation over to be run without the page only once its delay has passed, and the hand-over
+   is the script's thread's work: a move due to start while the script was held (the Projects film is built inside the
+   opening) stood still until the script was free again and then jumped (filmed in the iPhone simulator, Dec 2026, the
+   script held for 2.5 s; moves already running carried on). chain() therefore writes all the moves of one element as ONE
+   animation without a delay: it stands on its first picture until its turn, and a later move takes over when it starts.
+   chain(element, [seconds, GSAP ease, start in seconds, keyframe at eased progress p], [the next move], …) */
+const chain = (el, ...moves) => {
+  const end = Math.max(...moves.map(m => m[2] + m[0])), K = [];
+  moves.forEach(([dur, ease, at, frame], i) => {
+    const e = gsap.parseEase(ease), n = Math.max(2, Math.round(dur * 60)), next = i + 1 < moves.length ? moves[i + 1][2] : Infinity;
+    if (!i && at > 0) K.push(Object.assign(frame(e(0)), { offset: 0 }));
+    for (let k = 0; k <= n; k++) { const t = at + dur * k / n; if (t > next - 1e-4) break; K.push(Object.assign(frame(e(k / n)), { offset: Math.min(1, t / end) })); }
+  });
+  K[K.length - 1].offset = 1;   // exactly: a last keyframe short of the end would let the browser add one of its own, from the element's plain style
+  return el.animate(K, { duration: Math.round(end * 1000), fill: 'both', easing: 'linear' });
+};
 function enter() {
   body.classList.remove('is-loading'); hold(false); ScrollTrigger.refresh();
   // Only now is the page longer than the screen, so only now has an animation tied to the scroll position anything
@@ -435,29 +452,44 @@ function preloadB(pre) {   // its first moment is the page's own markup (index.h
   const n = $('#preb-n', pre), a = $('.preb__t--a', pre);
   const left = a.getBoundingClientRect().left, stop = innerWidth * (desktop() ? .625 : .84)   /* on phones the count still fits right of the line */;
   /* every move eases in and out, and each one starts before the last has finished; all of them are the browser's own
-     animations (see bake), started on the same instant. A later move of the same element only takes over when it starts */
-  const all = [], later = { fill: 'forwards' };
-  const T = (sel, dur, ease, at, frame, opts) => $$(sel, pre).forEach(el => all.push(bake(el, dur, ease, at, frame, opts)));
-  T('.preb__h', 1.5, 'power3.inOut', 0, p => ({ transform: `scaleX(${r3(p)})` }));
-  T('.preb__v', 2.5, 'sine.inOut', .2, p => ({ transform: `translateX(${r3(p * stop)}px)` }));
-  T('.preb__v2', 1.3, 'power3.inOut', 2.1, p => ({ transform: `scaleY(${r3(p)})` }));
-  T('.preb__t--b span', 1.3, 'power4.out', 2.5, p => ({ transform: `translateY(${r3(140 * (1 - p))}%)` }));
-  T('.preb__t--a', .8, 'sine.inOut', 3.7, p => ({ opacity: r3(1 - p) }));
-  T('.preb__t--b span', .9, 'power3.inOut', 3.7, p => ({ transform: `translateY(${r3(-110 * p)}%)` }), later);
-  T('.preb__ink', 1.2, 'power4.inOut', 3.9, p => ({ transform: `translateY(0%) scaleY(${r3(p)})` }));
-  T('.preb__t--c span', 1.3, 'power4.out', 4.5, p => ({ transform: `translateY(${r3(140 * (1 - p))}%)` }));
-  T('.preb__t--c span', .8, 'power3.inOut', 5.6, p => ({ transform: `translateY(${r3(-110 * p)}%)` }), later);
-  T('.preb__h, .preb__v, .preb__v2', 1, 'sine.inOut', 5.8, p => ({ opacity: r3(1 - p) }), later);
-  T('.preb__ink--t', 1.6, 'power4.inOut', 5.95, p => ({ transform: `translateY(${r3(-100 * p)}%) scaleY(1)` }), later);
-  T('.preb__ink--b', 1.6, 'power4.inOut', 5.95, p => ({ transform: `translateY(${r3(100 * p)}%) scaleY(1)` }), later);
+     animations, every one running from the same first instant (see chain: so they go on while the script is busy). A
+     later move of the same element takes over when it starts */
+  const all = [];
+  const T = (sel, ...moves) => $$(sel, pre).forEach(el => all.push(chain(el, ...moves)));
+  const rise = p => ({ transform: `translateY(${r3(140 * (1 - p))}%)` }), leave = p => ({ transform: `translateY(${r3(-110 * p)}%)` });
+  const spread = p => ({ transform: `translateY(0%) scaleY(${r3(p)})` }), fade = p => ({ opacity: r3(1 - p) });
+  const part = to => p => ({ transform: `translateY(${r3(to * p)}%) scaleY(1)` });
+  T('.preb__h', [1.5, 'power3.inOut', 0, p => ({ transform: `scaleX(${r3(p)})` })]);
+  T('.preb__v', [2.5, 'sine.inOut', .2, p => ({ transform: `translateX(${r3(p * stop)}px)` })]);
+  T('.preb__v2', [1.3, 'power3.inOut', 2.1, p => ({ transform: `scaleY(${r3(p)})` })]);
+  T('.preb__t--b span', [1.3, 'power4.out', 2.5, rise], [.9, 'power3.inOut', 3.7, leave]);
+  T('.preb__t--a', [.8, 'sine.inOut', 3.7, fade]);
+  T('.preb__ink', [1.2, 'power4.inOut', 3.9, spread]);
+  T('.preb__t--c span', [1.3, 'power4.out', 4.5, rise], [.8, 'power3.inOut', 5.6, leave]);
+  T('.preb__h, .preb__v, .preb__v2', [1, 'sine.inOut', 5.8, fade]);
   const clock = pre.animate(null, { duration: 7600 });   // moves nothing: it tells the time of the whole opening
   all.push(clock);
   const t0 = document.timeline.currentTime; all.forEach(x => { x.startTime = t0; });
-  // what only a script can do follows the clock: the count, the words coming up softly behind the line, and the two
-  // moments when the page takes over
+  /* What only a script can do follows the clock: the count and the words coming up softly behind the line (until 2.7 s),
+     and the end, when the dark screen opens and the page takes over (from 5.95 s). In between the script has nothing
+     to do, and that is where the Projects film is built: setting it up holds the script for a good half second, and
+     for two or three on a first visit, while the opening plays on without the page. The end is started by the script
+     on purpose: on a device that needs longer for the film the screen simply stays dark that much longer and then
+     opens as always, instead of opening onto a first screen that cannot come in yet. */
   const sine = gsap.parseEase('sine.inOut');
-  const marks = [[6, () => { $('.preb__paper', pre).remove(); enter(); }], [7.6, () => pre.remove()]];
-  let written = false;
+  const marks = [[.05, () => { $('.preb__paper', pre).remove(); enter(); }], [1.65, () => pre.remove()]];   // seconds after the screen starts to open
+  let written = false, asked = false, building = false, tail = null, rate = 1;
+  const buildFilm = () => { if (filmMake) filmFetched.then(() => {
+    // its files came too late to be done before the screen opens: built once the first screen is at rest, as before
+    if (tail || clock.currentTime > 4500) { atRest(filmMake); return; }
+    building = true; filmMake().then(() => { building = false; });
+  }); };
+  const open = () => {   // at 5.95 s to the millisecond when the script is free then, otherwise now
+    const now = document.timeline.currentTime, due = clock.startTime + 5950 / rate, at = now - due > 60 ? now : due;
+    tail = pre.animate(null, { duration: 1650 });
+    [tail, bake($('.preb__ink--t', pre), 1.6, 'power4.inOut', 0, part(-100)), bake($('.preb__ink--b', pre), 1.6, 'power4.inOut', 0, part(100))]
+      .forEach(x => { x.playbackRate = rate; x.startTime = at; all.push(x); });
+  };
   const tick = () => {
     const t = (clock.currentTime || 0) / 1000;
     if (!written) {
@@ -465,11 +497,13 @@ function preloadB(pre) {   // its first moment is the page's own markup (index.h
       n.textContent = Math.round(p * 100); a.style.setProperty('--x', (p * stop - left) + 'px');
       written = t >= 2.7;
     }
-    while (marks.length && t >= marks[0][0] - .001) marks.shift()[1]();
+    if (!asked && t >= 2.75) { asked = true; buildFilm(); }
+    if (!tail && t >= 5.949 && (!building || t >= 7.45)) open();   // (7.45: should the film's files hang, the page does not wait for them)
+    if (tail) { const u = (tail.currentTime || 0) / 1000; while (marks.length && u >= marks[0][0] - .001) marks.shift()[1](); }
     if (marks.length) requestAnimationFrame(tick);
   };
   tick();
-  pre.addEventListener('click', () => all.forEach(x => { x.playbackRate = 4; }));
+  pre.addEventListener('click', () => { rate = 4; all.forEach(x => { x.playbackRate = 4; }); });
 }
 
 /* ------------------------------------------------------------ first screens */
@@ -903,9 +937,10 @@ function film() {
   // Setting the film up holds the page still for a moment (a quarter of a second on a laptop, more on a phone). It used to
   // happen as Projects came near, which is in the middle of the visitor's first scroll, and showed as a stutter. Now the
   // two files (three.js, 608 KB, and the film) are fetched with the page (the <link rel="preload"> lines in index.html)
-  // but not run; they are run and the film is built behind the opening screen, before it starts to move (see the end of
-  // this file). Should they arrive too late for that, the film is built once the first screen has come in and the page
-  // is at rest, and at the latest as Projects comes near, as before.
+  // but not run; they are run and the film is built while the opening screen plays, in the seconds in which the opening
+  // needs no script (see preloadB; until Dec 2026 before the opening started to move, which left the page blank for as
+  // long as the building took). Should they arrive too late for that, the film is built once the first screen has come
+  // in and the page is at rest, and at the latest as Projects comes near, as before.
   const got = src => new Promise(ok => {   // settles when a file the page preloads has arrived
     const l = $(`link[rel="preload"][href="${src}"]`);
     if (!l || performance.getEntriesByName(l.href).some(e => e.responseEnd)) { ok(); return; }
@@ -1066,17 +1101,19 @@ function codeWordmark(f, logo) {
 
 hero(); if (FILM) film(); menu(); stewart(); roadmap();
 addEventListener('load', () => { if (smooth) lenis.resize(); if (!body.classList.contains('is-loading')) ScrollTrigger.refresh(); });   // while the opening is up, enter() measures
-// The opening starts when the fonts are in and, if its files have come by then, the film has been built: the page stands
-// still on the opening's first moment while that happens, so no stutter is seen. The film's files get at most FILM_WAIT
-// after the fonts; if they are later, the opening goes ahead and the film is built once the first screen is at rest.
+// The opening starts as soon as the fonts are in; the film is built while it plays (preloadB). Only where no such opening
+// plays (reduced motion, #nointro, the first version behind ?load=a) the film is still built first, behind the opening's
+// first moment: its files get at most FILM_WAIT after the fonts; if they are later, the page goes ahead and the film is
+// built once the first screen is at rest.
 const FILM_WAIT = 1500, wait = ms => new Promise(ok => setTimeout(ok, ms));
 const atRest = fn => { const t = () => { if (settled && performance.now() - lastMove > 400) fn(); else setTimeout(t, 200); }; t(); };
+const filmFirst = filmMake && (reduced || location.hash === '#nointro' || new URLSearchParams(location.search).get('load') === 'a');
 (document.fonts ? document.fonts.ready : Promise.resolve())
-  .then(() => filmMake && Promise.race([filmFetched.then(() => true), wait(FILM_WAIT)]))
-  .then(inTime => { if (inTime) return Promise.race([filmMake(), wait(2500)]); if (filmMake) filmFetched.then(() => atRest(filmMake)); })   // (the 2.5 s is only a guard: built from files already here, the film takes a fraction of that)
+  .then(() => filmFirst && Promise.race([filmFetched.then(() => true), wait(FILM_WAIT)]))
+  .then(inTime => { if (inTime) return Promise.race([filmMake(), wait(2500)]); if (filmFirst) filmFetched.then(() => atRest(filmMake)); })   // (the 2.5 s is only a guard)
   .then(() => {
     ScrollTrigger.refresh();
-    requestAnimationFrame(() => requestAnimationFrame(preload));   // on a fresh frame, so the time the film took is not counted into the opening's first step
+    requestAnimationFrame(() => requestAnimationFrame(preload));   // on a fresh frame, so nothing done before is counted into the opening's first step
   });
 portraits();
 })();
