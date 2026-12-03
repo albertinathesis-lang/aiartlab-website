@@ -95,7 +95,7 @@ ul{list-style:none}img,svg{display:block}
 @media (max-width:1023px){
   /* the wordmark keeps its room above the menu on phones too */
   .head__item:not(:first-child){display:none}
-  .head__item:first-child{padding-bottom:1rem}
+  .head__item:first-child{padding-top:.71875rem;padding-bottom:.71875rem}   /* the same room above and below the mark, so its middle is the bar's and "Menu"'s; together what it was (.4375rem + 1rem), so the bar keeps its height */
   .head__item:first-child .head__bar{width:100vw}   /* the one bar on phones runs the whole width (main.js fills it with the page) */
   .head__mark{width:auto;height:1.75rem}
   .head__menu{display:block;grid-column:4/5;padding:var(--pad);text-align:end;font-size:.875rem;font-weight:500}
