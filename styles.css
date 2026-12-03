@@ -95,10 +95,13 @@ ul{list-style:none}img,svg{display:block}
 @media (max-width:1023px){
   /* the wordmark keeps its room above the menu on phones too */
   .head__item:not(:first-child){display:none}
-  .head__item:first-child{padding-top:.71875rem;padding-bottom:.71875rem}   /* the same room above and below the mark, so its middle is the bar's and "Menu"'s; together what it was (.4375rem + 1rem), so the bar keeps its height */
+  /* the mark and "Menu" stand in the middle of the room above the bar's line (the line is the bar's last .0625rem): the
+     mark by its own room above and below, together what it was (.4375rem + 1rem) so the bar keeps its height; the word
+     a sixteenth higher than its box's middle, where Safari on a phone sets its capitals a pixel low */
+  .head__item:first-child{padding-top:.6875rem;padding-bottom:.75rem}
   .head__item:first-child .head__bar{width:100vw}   /* the one bar on phones runs the whole width (main.js fills it with the page) */
   .head__mark{width:auto;height:1.75rem}
-  .head__menu{display:block;grid-column:4/5;padding:var(--pad);text-align:end;font-size:.875rem;font-weight:500}
+  .head__menu{display:block;grid-column:4/5;padding:calc(var(--pad) - .0625rem) var(--pad) calc(var(--pad) + .0625rem);text-align:end;font-size:.875rem;font-weight:500}
   .mmenu{position:fixed;inset:0;z-index:9;background:var(--base-dark);color:var(--base-light);display:flex;flex-direction:column;justify-content:center;gap:1rem;padding:var(--pad);
     transform:translateX(100%);transition:transform var(--t)}
   .mmenu.is-open{transform:none}
@@ -155,6 +158,7 @@ ul{list-style:none}img,svg{display:block}
 .hero__half,.cfoot__half{position:absolute;inset:0;pointer-events:none}
 @keyframes turn{from{transform:rotate(212deg)}to{transform:rotate(360deg)}}
 @keyframes lift{from{transform:translateY(0)}to{transform:translateY(calc(-1 * var(--rise,0px)))}}
+@keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @supports (animation-timeline:scroll()) and (view-timeline-inset:0px 100%) and (top:round(down,1cqh,1px)) and (color:color-mix(in srgb,red 20%,transparent)){
   html.is-entered :is(.hero__veil,.cfoot){container-type:size;--r:round(up,75vmax,1px);--cx:round(down,50cqw,1px);--cy:round(down,50cqh,1px);--ln:max(1px,round(.0625rem,1px))}
   html.is-entered :is(.hero__half,.cfoot__half){inset:auto;left:calc(var(--cx) - var(--r));top:calc(var(--cy) - var(--r));width:calc(2 * var(--r));height:var(--r);transform-origin:50% 100%}
@@ -184,6 +188,13 @@ ul{list-style:none}img,svg{display:block}
   html.is-native.is-entered:not(.is-wheel) .cfoot__half,html.is-native.is-entered:not(.is-wheel) .cfoot__grid i:nth-child(3):before{animation:turn linear both;animation-timeline:--foot;animation-range:cover calc(100% - 200lvh) cover calc(100% - 115lvh)}
   html.is-entered .cfoot__grid{z-index:1}
   html.is-entered .cfoot__grid i:nth-child(3){background:none;overflow:hidden}
+  /* the menu's bars fill the same way, by the browser where it scrolls: all of them hang on the whole page's box, each
+     over its own stretch of it (--bar-a to --bar-b: places of the page, from main.js). Phones and tablets have the one
+     bar and no stretch is given: it runs from the page's top to its end, which is the page's length less one screen.
+     flow-root: the header's room above itself (its margin) then lies inside the page's box, which so begins at the very
+     top and is as long as the page; nothing stands elsewhere for it */
+  html.is-entered .page{display:flow-root;view-timeline:--page block;view-timeline-inset:0px 100%}
+  html.is-native.is-entered:not(.is-wheel) .head__bar{animation:fill linear both;animation-timeline:--page;animation-range:cover var(--bar-a,0px) cover var(--bar-b,calc(100% - 100lvh))}
 }
 .hero__tag{padding-top:calc(394 / 800 * 100lvh)}
 .hero__desc-box{grid-column:6/9;height:calc(406 / 800 * 100lvh);margin:0 var(--half)}

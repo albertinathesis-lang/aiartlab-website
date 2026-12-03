@@ -524,24 +524,48 @@ function hero() {
   });
 }
 
-/* ------------------------------------------------------------ menu: one bar per section, filled as it is read */
+/* ------------------------------------------------------------ menu: one bar per section, filled as it is read
+   Who fills them is the diagonals' story over again (TURNS above): where the browser scrolls by itself its own
+   animation does, over the stretch of the page this script gives each bar (styles.css, "the menu's bars"); slides the
+   browser runs while the page smooths a wheel mouse (glide.ride); this script under Lenis, and at rest. A bar set from
+   here on every scroll event moved at half the page's rate on a phone and in Low Power Mode. */
 function menu() {
   const items = $$('.head__item[data-sec]').map(a => ({ bar: $('.head__bar', a), el: $('#' + a.dataset.sec) }));
   const topBar = $('.head__item:first-child .head__bar'), hero = $('#hero'), narrow = matchMedia('(max-width: 1023px)');
   const clamp = v => Math.min(1, Math.max(0, v));
-  const tick = () => {
+  // every bar and its stretch: the places of the page where it starts and where it is full
+  const span = () => {
     const y = look(), vh = innerHeight;
     // phones and tablets show only the first item: its bar runs the whole width and fills as the whole page is read
-    if (narrow.matches) { topBar.style.transform = `scaleX(${clamp(y / (document.documentElement.scrollHeight - vh))})`; return; }
-    topBar.style.transform = `scaleX(${clamp(y / (hero.offsetHeight - vh))})`;
+    if (narrow.matches) return [[topBar, 0, document.documentElement.scrollHeight - vh]];
+    const out = [[topBar, 0, hero.offsetHeight - vh]];
     for (const it of items) {
       let top = it.el.getBoundingClientRect().top + y, h = it.el.offsetHeight;
       // the card footer is pinned behind Team, so its own place says nothing: it is read while Team lifts off it
       if (CFOOT && it.el.id === 'contact') { top = $('#team').getBoundingClientRect().bottom + y - vh * .5; h = vh; }
-      it.bar.style.transform = `scaleX(${clamp((y - top + vh * .5) / h)})`;
+      out.push([it.bar, top - vh * .5, top - vh * .5 + h]);
+    }
+    return out;
+  };
+  const full = (s, y) => clamp((y - s[1]) / ((s[2] - s[1]) || 1));
+  let spans = [];
+  const range = () => {   // the stretches, kept for the slides and written down for the stylesheet
+    spans = span();
+    for (const [bar, a, b] of spans) {
+      // phones and tablets: the stylesheet's own stretch, the whole page (a phone's window changes its height under a finger, and the stylesheet's measure does not)
+      if (narrow.matches) { bar.style.setProperty('--bar-a', ''); bar.style.setProperty('--bar-b', ''); }
+      else { bar.style.setProperty('--bar-a', Math.max(0, a).toFixed(1) + 'px'); bar.style.setProperty('--bar-b', Math.max(1, b).toFixed(1) + 'px'); }
     }
   };
-  onScroll(tick); addEventListener('resize', tick); tick();
+  const tick = () => {
+    if (ownTurn() || glide.busy()) return;   // the browser fills them meanwhile: its animation, or the glide's slides
+    const y = look();
+    for (const s of span()) s[0].style.transform = `scaleX(${full(s, y)})`;
+  };
+  range(); ScrollTrigger.addEventListener('refresh', range);
+  [topBar, ...items.map(it => it.bar)].forEach((bar, k) => glide.ride(bar, y => spans[k] ? +full(spans[k], y).toFixed(4) : 0, { frame: p => ({ transform: `scaleX(${p})` }) }));
+  turnFns.push(tick);
+  onScroll(tick); addEventListener('resize', () => { range(); tick(); }); tick();
   const btn = $('.head__menu'), mm = $('#mmenu');
   btn.addEventListener('click', () => { const o = mm.classList.toggle('is-open'); btn.textContent = o ? 'Close' : 'Menu'; btn.setAttribute('aria-expanded', o); });
 }
