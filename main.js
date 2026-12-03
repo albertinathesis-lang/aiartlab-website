@@ -48,7 +48,7 @@ let smooth = true;                                   // false once the browser s
 // script leaves them alone: it only remembers how far each has turned, and writes that down when the turn is its own
 // again (a wheel mouse, see layers below). Not a single style is then set while a finger scrolls.
 const TURNS = !!(window.CSS && CSS.supports && CSS.supports('(animation-timeline:scroll()) and (top:round(down,1cqh,1px)) and (color:color-mix(in srgb,red 20%,transparent))'));
-const ownTurn = () => TURNS && !smooth && !root.classList.contains('is-wheel');
+const ownTurn = () => TURNS && !smooth && root.classList.contains('is-entered') && !root.classList.contains('is-wheel');
 const turnFns = [];
 const scrollFns = [];
 const onScroll = fn => { scrollFns.push(fn); lenis.on('scroll', fn); };
@@ -270,6 +270,10 @@ const bake = (el, dur, ease, at, frame, opts) => {
 };
 function enter() {
   body.classList.remove('is-loading'); hold(false); ScrollTrigger.refresh();
+  // Only now is the page longer than the screen, so only now has an animation tied to the scroll position anything
+  // to follow. The stylesheet's turning diagonals therefore start here (html.is-entered): one that is made while the
+  // opening still keeps the page one screen tall stays at its first angle in Safari for good.
+  requestAnimationFrame(() => requestAnimationFrame(() => { root.classList.add('is-entered'); turnFns.forEach(fn => fn()); }));
   const d = POP && !reduced ? popWord(gsap.timeline()) : 0;
   const keep = [], lines = [];
   const T = (sel, dur, ease, at, frame, each = 0) => $$(sel).forEach((el, i) => keep.push(bake(el, dur, ease, d + at + i * each, frame)));

@@ -138,28 +138,29 @@ ul{list-style:none}img,svg{display:block}
    The first screen's stretch of the scroll comes from main.js (--turn-a to --turn-b); the footer's is the page's last
    screen, which the browser knows itself, whatever a phone browser's bars do to the window meanwhile.
    Not while the page smooths a wheel mouse itself (html.is-wheel): the page is then not where the scroll position
-   says, and the script follows where it looks to be.
+   says, and the script follows where it looks to be. And only once the opening has gone (html.is-entered, main.js): while
+   it plays the page is one screen tall and cannot scroll, and an animation made then stays at its first angle in Safari.
    Every measure is a whole pixel (--r the boxes' reach, --cx --cy the middle they turn about, --ln the line's
    thickness): a line thinner than a pixel count loses the rest. */
 .hero__half,.cfoot__half{position:absolute;inset:0;pointer-events:none}
 @keyframes turn{from{transform:rotate(212deg)}to{transform:rotate(360deg)}}
 @supports (animation-timeline:scroll()) and (top:round(down,1cqh,1px)) and (color:color-mix(in srgb,red 20%,transparent)){
-  html.is-native:not(.is-wheel) :is(.hero__veil,.cfoot){container-type:size;--r:round(up,75vmax,1px);--cx:round(down,50cqw,1px);--cy:round(down,50cqh,1px);--ln:max(1px,round(.0625rem,1px))}
-  html.is-native:not(.is-wheel) :is(.hero__half,.cfoot__half){inset:auto;left:calc(var(--cx) - var(--r));top:calc(var(--cy) - var(--r));width:calc(2 * var(--r));height:var(--r);transform-origin:50% 100%;transform:rotate(212deg)}
-  html.is-native:not(.is-wheel) .hero__veil:has(.is-in):after,html.is-native:not(.is-wheel) .cfoot__grid i:nth-child(3):before{content:"";position:absolute;left:calc(var(--cx) - var(--r));top:calc(var(--cy) - var(--ln) / 2);width:calc(2 * var(--r));height:var(--ln);background:var(--line-hi);transform:rotate(212deg)}
+  html.is-native.is-entered:not(.is-wheel) :is(.hero__veil,.cfoot){container-type:size;--r:round(up,75vmax,1px);--cx:round(down,50cqw,1px);--cy:round(down,50cqh,1px);--ln:max(1px,round(.0625rem,1px))}
+  html.is-native.is-entered:not(.is-wheel) :is(.hero__half,.cfoot__half){inset:auto;left:calc(var(--cx) - var(--r));top:calc(var(--cy) - var(--r));width:calc(2 * var(--r));height:var(--r);transform-origin:50% 100%;transform:rotate(212deg)}
+  html.is-native.is-entered:not(.is-wheel) .hero__veil:has(.is-in):after,html.is-native.is-entered:not(.is-wheel) .cfoot__grid i:nth-child(3):before{content:"";position:absolute;left:calc(var(--cx) - var(--r));top:calc(var(--cy) - var(--ln) / 2);width:calc(2 * var(--r));height:var(--ln);background:var(--line-hi);transform:rotate(212deg)}
   /* first screen */
-  html.is-native:not(.is-wheel) .hero__veil{overflow:hidden;background:none;-webkit-mask-image:none;mask-image:none;--line-hi:color-mix(in srgb,var(--c-dark) 20%,transparent)}
-  html.is-native:not(.is-wheel) .hero__half{background:var(--c-light);animation:turn linear both;animation-timeline:scroll(root);animation-range:var(--turn-a,0px) var(--turn-b,1px)}
-  html.is-native:not(.is-wheel) .hero__veil:has(.is-in):after{animation:turn linear both;animation-timeline:scroll(root);animation-range:var(--turn-a,0px) var(--turn-b,1px)}
-  html.is-native:not(.is-wheel) .hero>.hero__grid{visibility:hidden}
-  html.is-native:not(.is-wheel) .hero__veil .hero__grid{mix-blend-mode:normal}
-  html.is-native:not(.is-wheel) .hero__veil .hero__grid.is-in i:nth-child(3){visibility:hidden}   /* the drawn diagonal makes way for the turning line once the opening has drawn it */
+  html.is-native.is-entered:not(.is-wheel) .hero__veil{overflow:hidden;background:none;-webkit-mask-image:none;mask-image:none;--line-hi:color-mix(in srgb,var(--c-dark) 20%,transparent)}
+  html.is-native.is-entered:not(.is-wheel) .hero__half{background:var(--c-light);animation:turn linear both;animation-timeline:scroll(root);animation-range:var(--turn-a,0px) var(--turn-b,1px)}
+  html.is-native.is-entered:not(.is-wheel) .hero__veil:has(.is-in):after{animation:turn linear both;animation-timeline:scroll(root);animation-range:var(--turn-a,0px) var(--turn-b,1px)}
+  html.is-native.is-entered:not(.is-wheel) .hero>.hero__grid{visibility:hidden}
+  html.is-native.is-entered:not(.is-wheel) .hero__veil .hero__grid{mix-blend-mode:normal}
+  html.is-native.is-entered:not(.is-wheel) .hero__veil .hero__grid.is-in i:nth-child(3){visibility:hidden}   /* the drawn diagonal makes way for the turning line once the opening has drawn it */
   /* footer: its words, the cover over their far side, the lines in front */
-  html.is-native:not(.is-wheel) .cfoot__in{-webkit-mask-image:none;mask-image:none;isolation:isolate}
-  html.is-native:not(.is-wheel) .cfoot__half{background:var(--paper);animation:turn linear both;animation-timeline:scroll(root);animation-range:calc(100% - 100lvh) calc(100% - 15lvh)}
-  html.is-native:not(.is-wheel) .cfoot__grid{z-index:1}
-  html.is-native:not(.is-wheel) .cfoot__grid i:nth-child(3){background:none;overflow:hidden}
-  html.is-native:not(.is-wheel) .cfoot__grid i:nth-child(3):before{animation:turn linear both;animation-timeline:scroll(root);animation-range:calc(100% - 100lvh) calc(100% - 15lvh)}
+  html.is-native.is-entered:not(.is-wheel) .cfoot__in{-webkit-mask-image:none;mask-image:none;isolation:isolate}
+  html.is-native.is-entered:not(.is-wheel) .cfoot__half{background:var(--paper);animation:turn linear both;animation-timeline:scroll(root);animation-range:calc(100% - 100lvh) calc(100% - 15lvh)}
+  html.is-native.is-entered:not(.is-wheel) .cfoot__grid{z-index:1}
+  html.is-native.is-entered:not(.is-wheel) .cfoot__grid i:nth-child(3){background:none;overflow:hidden}
+  html.is-native.is-entered:not(.is-wheel) .cfoot__grid i:nth-child(3):before{animation:turn linear both;animation-timeline:scroll(root);animation-range:calc(100% - 100lvh) calc(100% - 15lvh)}
 }
 .hero__tag{padding-top:calc(394 / 800 * 100lvh)}
 .hero__desc-box{grid-column:6/9;height:calc(406 / 800 * 100lvh);margin:0 var(--half)}
