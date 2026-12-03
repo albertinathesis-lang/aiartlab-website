@@ -123,52 +123,67 @@ ul{list-style:none}img,svg{display:block}
 .hero__veil{position:sticky;top:0;height:100lvh;margin-bottom:-100lvh;pointer-events:none;background:var(--c-light);
   -webkit-mask-image:linear-gradient(var(--angle,180deg),transparent 50%,#000 50%);mask-image:linear-gradient(var(--angle,180deg),transparent 50%,#000 50%)}
 .hero__veil .hero__grid{position:absolute;inset:0;height:auto;margin:0}
-/* The diagonal where the browser turns it itself. A turn that a script sets on every scroll event (--angle, --fangle) is
-   drawn 60 times a second at best (30 in Safari's Low Power Mode) and each time repaints a whole masked screen, while
-   the page under a finger scrolls at the screen's full rate, 120 on many phones: the line then trembles against the
-   page. So wherever the browser scrolls natively (html.is-native: every phone and tablet from the start, and any
-   machine whose frames come slowly; main.js) and can tie an animation to the scroll position, the same picture is made
-   of two plain boxes that only rotate, which costs the graphics chip next to nothing:
+/* The diagonal where the browser turns it itself. A turn drawn through a mask (the veil's above, the footer's below)
+   repaints a whole masked screen each time its angle changes, and Safari in Low Power Mode does that 30 times a second:
+   the line then moves in jumps against a page that scrolls at the screen's full rate. So wherever the browser can tie
+   an animation to the scroll position, the same picture is made of two plain boxes that only rotate, which costs the
+   graphics chip next to nothing:
    - the cover (.hero__half, .cfoot__half): a box in the ground's colour on one side of the middle, in front of what
      the mask used to cut away (the sentences past the diagonal; the footer's far side);
    - the line: a long thin box on the cover's edge.
    The uprights stand in front of both, unturned. On the first screen they are the veil's own, in plain colour (the
    page's lines under the sentences are hidden meanwhile: two would add up where the cover is not); a fifth of the
    text's colour on the ground looks as the difference blending did, and vanishes on the letters as lines under them do.
-   The first screen's stretch of the scroll comes from main.js (--turn-a to --turn-b); the footer's is the page's last
-   screen, which the browser knows itself, whatever a phone browser's bars do to the window meanwhile.
-   Not while the page smooths a wheel mouse itself (html.is-wheel): the page is then not where the scroll position
-   says, and the script follows where it looks to be. And only once the opening has gone (html.is-entered, main.js): while
-   it plays the page is one screen tall and cannot scroll, and an animation made then stays at its first angle in Safari.
+   Who turns the two boxes:
+   - the browser, by an animation tied to the scroll position, wherever it scrolls natively (html.is-native: every phone
+     and tablet from the start, and any machine whose frames come slowly; main.js);
+   - slides the browser runs while the page smooths a wheel mouse itself (html.is-wheel; glide.ride in main.js): the
+     page is then not where the scroll position says;
+   - the script (--angle, --fangle) under Lenis, which is called at the screen's full rate there.
+   The browser's animation hangs on where a box of the page stands (the first screen; Team with the footer), never on
+   the page's length or the window's height. A phone browser's bars change the window's height under a finger; the side
+   of the browser that scrolls knows the new height at once, the page only when the finger lifts, and the two then
+   reckon differently whatever holds that height: scroll(root) (the page's length less the window) and a plain view
+   timeline (the window itself). The line showed the one's angle and then the other's, a third of a degree apart on the
+   first screen and more in the footer: it trembled. The inset of 100% takes the window out of the measure, and what is
+   left is the box's top and its height: from the first screen's top over the stretch main.js gives (--turn-a to
+   --turn-b, to --rise-b for the sentences); for the footer the last screen before Team's foot reaches the top.
+   And only once the opening has gone (html.is-entered, main.js): while it plays the page is one screen tall and cannot
+   scroll, and an animation made then stays at its first angle in Safari.
    Every measure is a whole pixel (--r the boxes' reach, --cx --cy the middle they turn about, --ln the line's
    thickness): a line thinner than a pixel count loses the rest. */
 .hero__half,.cfoot__half{position:absolute;inset:0;pointer-events:none}
 @keyframes turn{from{transform:rotate(212deg)}to{transform:rotate(360deg)}}
 @keyframes lift{from{transform:translateY(0)}to{transform:translateY(calc(-1 * var(--rise,0px)))}}
-@supports (animation-timeline:scroll()) and (top:round(down,1cqh,1px)) and (color:color-mix(in srgb,red 20%,transparent)){
-  html.is-native.is-entered:not(.is-wheel) :is(.hero__veil,.cfoot){container-type:size;--r:round(up,75vmax,1px);--cx:round(down,50cqw,1px);--cy:round(down,50cqh,1px);--ln:max(1px,round(.0625rem,1px))}
-  html.is-native.is-entered:not(.is-wheel) :is(.hero__half,.cfoot__half){inset:auto;left:calc(var(--cx) - var(--r));top:calc(var(--cy) - var(--r));width:calc(2 * var(--r));height:var(--r);transform-origin:50% 100%;transform:rotate(212deg)}
-  html.is-native.is-entered:not(.is-wheel) .hero__veil:has(.is-in):after,html.is-native.is-entered:not(.is-wheel) .cfoot__grid i:nth-child(3):before{content:"";position:absolute;left:calc(var(--cx) - var(--r));top:calc(var(--cy) - var(--ln) / 2);width:calc(2 * var(--r));height:var(--ln);background:var(--line-hi);transform:rotate(212deg)}
+@supports (animation-timeline:scroll()) and (view-timeline-inset:0px 100%) and (top:round(down,1cqh,1px)) and (color:color-mix(in srgb,red 20%,transparent)){
+  html.is-entered :is(.hero__veil,.cfoot){container-type:size;--r:round(up,75vmax,1px);--cx:round(down,50cqw,1px);--cy:round(down,50cqh,1px);--ln:max(1px,round(.0625rem,1px))}
+  html.is-entered :is(.hero__half,.cfoot__half){inset:auto;left:calc(var(--cx) - var(--r));top:calc(var(--cy) - var(--r));width:calc(2 * var(--r));height:var(--r);transform-origin:50% 100%}
+  html.is-entered .hero__veil:has(.is-in):after,html.is-entered .cfoot__grid i:nth-child(3):before{content:"";position:absolute;left:calc(var(--cx) - var(--r));top:calc(var(--cy) - var(--ln) / 2);width:calc(2 * var(--r));height:var(--ln);background:var(--line-hi)}
+  /* the angle the script gives (--angle, --fangle): what the two boxes show wherever no animation of the browser's own turns them */
+  html.is-entered .hero__half,html.is-entered .hero__veil:has(.is-in):after{transform:rotate(var(--angle,212deg))}
+  html.is-entered .cfoot__half,html.is-entered .cfoot__grid i:nth-child(3):before{transform:rotate(var(--fangle,212deg))}
   /* first screen */
-  html.is-native.is-entered:not(.is-wheel) .hero__veil{overflow:hidden;background:none;-webkit-mask-image:none;mask-image:none;--line-hi:color-mix(in srgb,var(--c-dark) 20%,transparent)}
-  html.is-native.is-entered:not(.is-wheel) .hero__half{background:var(--c-light);animation:turn linear both;animation-timeline:scroll(root);animation-range:var(--turn-a,0px) var(--turn-b,1px)}
-  html.is-native.is-entered:not(.is-wheel) .hero__veil:has(.is-in):after{animation:turn linear both;animation-timeline:scroll(root);animation-range:var(--turn-a,0px) var(--turn-b,1px)}
-  html.is-native.is-entered:not(.is-wheel) .hero>.hero__grid{visibility:hidden}
-  html.is-native.is-entered:not(.is-wheel) .hero__veil .hero__grid{mix-blend-mode:normal}
-  html.is-native.is-entered:not(.is-wheel) .hero__veil .hero__grid.is-in i:nth-child(3){visibility:hidden}   /* the drawn diagonal makes way for the turning line once the opening has drawn it */
+  html.is-entered .hero__veil{overflow:hidden;background:none;-webkit-mask-image:none;mask-image:none;--line-hi:color-mix(in srgb,var(--c-dark) 20%,transparent)}
+  html.is-entered .hero__half{background:var(--c-light)}
+  html.is-entered .hero{view-timeline:--hero block;view-timeline-inset:0px 100%}
+  html.is-native.is-entered:not(.is-wheel) .hero__half,html.is-native.is-entered:not(.is-wheel) .hero__veil:has(.is-in):after{animation:turn linear both;animation-timeline:--hero;animation-range:exit-crossing 0px exit-crossing calc(var(--turn-b,1px) - var(--turn-a,0px))}
+  html.is-entered .hero>.hero__grid{visibility:hidden}
+  html.is-entered .hero__veil .hero__grid{mix-blend-mode:normal}
+  html.is-entered .hero__veil .hero__grid.is-in i:nth-child(3){visibility:hidden}   /* the drawn diagonal makes way for the turning line once the opening has drawn it */
   /* geared (html.is-geared, main.js): the turn takes one screen of scrolling instead of the few hundred pixels the
      sentences have to rise, so they rise more slowly than the page. Their box is pinned from the start, they move
      inside it (here by the browser's own animation; by slides or the script where the page smooths the wheel,
      main.js), and the first screen is longer by the difference (--slack), so what follows comes when it did before */
   html.is-geared .hero__tagwrap{top:0;height:100lvh;margin-bottom:-100lvh}
   html.is-geared .hero:after{height:calc(50lvh + 10.75rem + var(--tl) * 3.5 + var(--slack,0px))}
-  html.is-geared.is-native.is-entered:not(.is-wheel) .hero__tag{animation:lift linear both;animation-timeline:scroll(root);animation-range:var(--turn-a,0px) var(--rise-b,1px)}
+  html.is-geared.is-native.is-entered:not(.is-wheel) .hero__tag{animation:lift linear both;animation-timeline:--hero;animation-range:exit-crossing 0px exit-crossing calc(var(--rise-b,1px) - var(--turn-a,0px))}
   /* footer: its words, the cover over their far side, the lines in front */
-  html.is-native.is-entered:not(.is-wheel) .cfoot__in{-webkit-mask-image:none;mask-image:none;isolation:isolate}
-  html.is-native.is-entered:not(.is-wheel) .cfoot__half{background:var(--paper);animation:turn linear both;animation-timeline:scroll(root);animation-range:calc(100% - 100lvh) calc(100% - 15lvh)}
-  html.is-native.is-entered:not(.is-wheel) .cfoot__grid{z-index:1}
-  html.is-native.is-entered:not(.is-wheel) .cfoot__grid i:nth-child(3){background:none;overflow:hidden}
-  html.is-native.is-entered:not(.is-wheel) .cfoot__grid i:nth-child(3):before{animation:turn linear both;animation-timeline:scroll(root);animation-range:calc(100% - 100lvh) calc(100% - 15lvh)}
+  html.is-entered .cfoot__in{-webkit-mask-image:none;mask-image:none;isolation:isolate}
+  html.is-entered .cfoot__half{background:var(--paper)}
+  html.is-entered .cwrap{view-timeline:--foot block;view-timeline-inset:0px 100%}
+  html.is-native.is-entered:not(.is-wheel) .cfoot__half,html.is-native.is-entered:not(.is-wheel) .cfoot__grid i:nth-child(3):before{animation:turn linear both;animation-timeline:--foot;animation-range:cover calc(100% - 200lvh) cover calc(100% - 115lvh)}
+  html.is-entered .cfoot__grid{z-index:1}
+  html.is-entered .cfoot__grid i:nth-child(3){background:none;overflow:hidden}
 }
 .hero__tag{padding-top:calc(394 / 800 * 100lvh)}
 .hero__desc-box{grid-column:6/9;height:calc(406 / 800 * 100lvh);margin:0 var(--half)}
@@ -473,7 +488,7 @@ ul{list-style:none}img,svg{display:block}
 .preb__h{left:0;top:50%;width:100%;height:.0625rem;transform:scaleX(0);transform-origin:left}
 .preb__v{left:0;top:0;width:.0625rem;height:100%}
 .preb__v b{position:absolute;left:.5rem;bottom:1rem;color:#c8c8c8;font-size:.9375rem;font-weight:600;font-style:normal;letter-spacing:-.02em;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}
-.preb__v2{left:12.5%;top:0;width:.0625rem;height:100%;transform:scaleY(0);transform-origin:top}
+.preb__v2{left:12.5%;top:0;width:.0625rem;height:100%;transform:scaleY(0);transform-origin:top;background:#1b1b1b;mix-blend-mode:lighten}   /* only on the ink: on the paper it would cross the first sentence. #1b is what the other lines' difference gives on ink */
 .preb__t{position:absolute;top:50%;transform:translateY(-100%);padding-bottom:.55rem;color:var(--base-light);mix-blend-mode:difference;overflow:hidden}
 .preb__t span{display:block;transform:translateY(140%)}   /* far enough down that no letter's top shows in the room left under the line (at 110% the tall letters showed as specks) */
 .preb__t--a{left:var(--pad);white-space:nowrap;--x:0px;

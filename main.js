@@ -48,10 +48,11 @@ $$('.swap b').forEach(b => { b.innerHTML = [...b.textContent].map((c, i) => `<sp
 const PULL = .055, REACH = .75;
 const lenis = new Lenis({ lerp: PULL, wheelMultiplier: REACH });
 let smooth = true;                                   // false once the browser scrolls by itself
-// Where the stylesheet turns the diagonals itself (styles.css, "The diagonal where…": the same three conditions) the
+// Where the stylesheet turns the diagonals itself (styles.css, "The diagonal where…": the same four conditions) the
 // script leaves them alone: it only remembers how far each has turned, and writes that down when the turn is its own
-// again (a wheel mouse, see layers below). Not a single style is then set while a finger scrolls.
-const TURNS = !!(window.CSS && CSS.supports && CSS.supports('(animation-timeline:scroll()) and (top:round(down,1cqh,1px)) and (color:color-mix(in srgb,red 20%,transparent))'));
+// again (under Lenis; and at rest under a wheel mouse, whose slides turn them meanwhile: glide.ride). Not a single
+// style is then set while a finger scrolls.
+const TURNS = !!(window.CSS && CSS.supports && CSS.supports('(animation-timeline:scroll()) and (view-timeline-inset:0px 100%) and (top:round(down,1cqh,1px)) and (color:color-mix(in srgb,red 20%,transparent))'));
 // The first screen's turn has a stretch of the scroll of its own, longer than the way its two sentences have to rise, so
 // they rise more slowly than the page (html.is-geared; hero below). Under a finger that is the only weight there is: a
 // finger moves the page by its own distance, and nothing can make that heavier without taking the scrolling away from
@@ -62,6 +63,7 @@ const GEARED = TURNS;
 if (GEARED) root.classList.add('is-geared');
 const ownTurn = () => TURNS && !smooth && root.classList.contains('is-entered') && !root.classList.contains('is-wheel');
 const turnFns = [];
+const TURN = deg => ({ transform: `rotate(${deg}deg)` });   // a keyframe of a diagonal's turn
 const scrollFns = [];
 const onScroll = fn => { scrollFns.push(fn); lenis.on('scroll', fn); };
 const lenisRaf = t => lenis.raf(t * 1000);
@@ -120,7 +122,7 @@ const glide = (() => {
   const EASE = 63 * PULL, N = Math.round(8.2 / EASE * 60), DUR = N / 60 * 1000, RAMP = 100;   // Lenis's pull (6.3 a second at its own lerp of 0.1); a slide's length in sixtieths of a second and in ms, long enough for the pull to arrive (78 and 1300 at 0.1); the blending-in of a notch
   const page = $('#top'), main = $('.main'), boxMain = { el: main, chain: [] };
   let lead = 66, on = false, any = false, going = false, U0 = 0, T = 0, end = 0, pend = 0, asked = false, segs = [], ramps = [], sticks = null;
-  const riders = [];   // boxes that have a place of their own for every place of the page (ride below): the first screen's sentences
+  const riders = [];   // boxes that have a place or an angle of their own for every place of the page (ride below): the first screen's sentences, the two diagonals
   const docTop = el => el.getBoundingClientRect().top + scrollY;
   // every sticky box and the two places it can be held between: asked of the browser, with a top (or bottom) far out either way
   const measure = () => {
@@ -142,7 +144,7 @@ const glide = (() => {
     return T;
   };
   const slide = (o, ys, begin, now) => {
-    const a = o.el.animate(ys.map(y => ({ translate: `0px ${y.toFixed(2)}px` })), { duration: DUR, easing: 'linear', fill: 'forwards' });
+    const a = o.el.animate(ys.map(o.frame || (y => ({ translate: `0px ${y.toFixed(2)}px` }))), Object.assign({ duration: DUR, easing: 'linear', fill: 'forwards' }, o.pseudo && { pseudoElement: o.pseudo }));
     a.startTime = begin; o.chain.push(a);
     while (o.chain.length > 2 && now > o.chain[1].startTime + 200) o.chain.shift().cancel();   // slides long since taken over
   };
@@ -154,6 +156,7 @@ const glide = (() => {
     for (const o of sticks) o.el.style[o.side] = '';
     page.style.transform = ''; segs = []; ramps = [];
     if (!quiet) tell();
+    turnFns.forEach(fn => fn());   // what the slides turned and lifted is plain style again
   };
   const loop = () => {
     if (!going) return;
@@ -205,7 +208,7 @@ const glide = (() => {
   // wide layout: a shifted .page would carry the phone menu, which is fixed to the screen, along with it.
   const layers = () => {
     const wide = desktop() && seen && !pad;
-    root.classList.toggle('is-wheel', wide);   // the stylesheet then leaves the diagonal's turn to the script (styles.css, "The diagonal where…")
+    root.classList.toggle('is-wheel', wide);   // the stylesheet then leaves the diagonal's turn to the slides below (ride) and, at rest, the script (styles.css, "The diagonal where…")
     turnFns.forEach(fn => fn());
     page.style.willChange = wide ? 'transform' : ''; main.style.willChange = wide ? 'translate' : '';
     main.style.background = wide ? getComputedStyle(root).backgroundColor : '';
@@ -242,7 +245,10 @@ const glide = (() => {
       listen();
     },
     force() { any = true; pad = false; listen(); },
-    ride(el, at) { riders.push({ el, at, chain: [] }); }   // at(y): the box's shift (its translate, px) when the page looks to be at y
+    busy: () => going,
+    // at(y): the box's shift (its translate, px) when the page looks to be at y; or, with how.frame, any number that
+    // how.frame turns into a keyframe (an angle); how.pseudo: the box is that pseudo-element of el
+    ride(el, at, how) { riders.push(Object.assign({ el, at, chain: [] }, how)); }
   };
 })();
 const look = glide.look;
@@ -398,7 +404,7 @@ function preload() {
     <div class="pre__line pre__line--h"></div><div class="pre__line pre__line--v"></div>
     <p class="pre__text pre__text--a h4"><span>In our lab we let art think</span></p>
     <p class="pre__text pre__text--b h4"><span>with intelligence,</span></p>
-    <p class="pre__text pre__text--c h4"><span>Tomorrow is imagined first.</span></p>
+    <p class="pre__text pre__text--c h4"><span>Tomorrow is imagined first</span></p>
     <p class="pre__note c2-sb">AI Art Lab<br>Based in Luxembourg</p>
     <p class="pre__count c2-sb">Loading <span id="pre-count">0</span>%</p>`;
   const count = $('#pre-count');
@@ -495,12 +501,18 @@ function hero() {
     trigger: heroEl, start: 'top top', end: () => '+=' + reach, scrub: true,
     onUpdate: s => {
       risen = s.progress; turned = Math.min(1, risen / .8);   // the diagonal is level before the tagline arrives, so the whole sentence is seen
-      if (!settled || !ownTurn()) setAngle();   // (until the first screen has come in, the drawn diagonal is the script's everywhere)
-      if (!ownTurn()) setLift();
+      const sliding = settled && glide.busy();   // the browser's slides turn and lift meanwhile (glide.ride): no style is set under them
+      if (!settled || (!ownTurn() && !sliding)) setAngle();   // (until the first screen has come in, the drawn diagonal is the script's everywhere)
+      if (!ownTurn() && !sliding) setLift();
     }
   });
   turnFns.push(setAngle, setLift);
   if (GEARED) glide.ride(tag, y => +(-rise * Math.min(1, Math.max(0, (y - st.start) / ((st.end - st.start) || 1)))).toFixed(2));
+  if (TURNS) {   // the cover and the line (styles.css, "The diagonal…"), turned by slides while the page smooths a wheel mouse
+    const angleAt = y => +(212 + 148 * Math.min(1, Math.max(0, (y - st.start) / ((st.end - st.start) * .8 || 1)))).toFixed(3);
+    glide.ride($('.hero__half', veil), angleAt, { frame: TURN });
+    glide.ride(veil, angleAt, { frame: TURN, pseudo: '::after' });
+  }
   // the same stretch of the scroll for the browser, where it turns the diagonal itself (styles.css, "The diagonal where…")
   const range = () => { heroEl.style.setProperty('--turn-a', st.start + 'px'); heroEl.style.setProperty('--turn-b', Math.max(st.start + 1, st.start + (st.end - st.start) * .8) + 'px'); heroEl.style.setProperty('--rise-b', Math.max(st.start + 1, st.end) + 'px'); };
   range(); ScrollTrigger.addEventListener('refresh', range);
@@ -923,9 +935,14 @@ function cardFooter() {
   let lifted = 0;
   const turn = () => f.style.setProperty('--fangle', (212 + 148 * Math.min(1, lifted / .85)).toFixed(3) + 'deg');
   turn();
-  ScrollTrigger.create({ trigger: team, start: 'bottom bottom', end: 'bottom top', scrub: true, onUpdate: s => { lifted = s.progress; if (!ownTurn()) turn(); } });
+  const ft = ScrollTrigger.create({ trigger: team, start: 'bottom bottom', end: 'bottom top', scrub: true, onUpdate: s => { lifted = s.progress; if (!ownTurn() && !glide.busy()) turn(); } });
   turnFns.push(turn);
-  // (where the browser turns the diagonal itself, the stylesheet gives the same stretch: the page's last screen; styles.css, "The diagonal where…")
+  if (TURNS) {   // as on the first screen: slides turn the cover and the line while the page smooths a wheel mouse
+    const angleAt = y => +(212 + 148 * Math.min(1, Math.min(1, Math.max(0, (y - ft.start) / ((ft.end - ft.start) || 1))) / .85)).toFixed(3);
+    glide.ride($('.cfoot__half', f), angleAt, { frame: TURN });
+    glide.ride($('.cfoot__grid i:nth-child(3)', f), angleAt, { frame: TURN, pseudo: '::before' });
+  }
+  // (where the browser turns the diagonal itself, the stylesheet gives the same stretch: the last screen before Team's foot reaches the top; styles.css, "The diagonal where…")
 }
 const UP = '$MBNQØW@&R8GD6S9ÖOH#ÉE5UK0ÄÅA2XP34ZC%VIF17YTJL*', LOW = UP.toLowerCase().replace(/[0-9@&#$%()[\]{}|\\/?!;*^]/g, '');
 const RAMP = 'NO0A869452I3?!<>=+/:-· ';
