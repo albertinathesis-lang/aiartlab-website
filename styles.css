@@ -185,7 +185,7 @@ ul{list-style:none}img,svg{display:block}
   html.is-entered .cfoot__in{-webkit-mask-image:none;mask-image:none;isolation:isolate}
   html.is-entered .cfoot__half{background:var(--paper)}
   html.is-entered .cwrap{view-timeline:--foot block;view-timeline-inset:0px 100%}
-  html.is-native.is-entered:not(.is-wheel) .cfoot__half,html.is-native.is-entered:not(.is-wheel) .cfoot__grid i:nth-child(3):before{animation:turn linear both;animation-timeline:--foot;animation-range:cover calc(100% - 200lvh) cover calc(100% - 115lvh)}
+  html.is-native.is-entered:not(.is-wheel) .cfoot__half,html.is-native.is-entered:not(.is-wheel) .cfoot__grid i:nth-child(3):before{animation:turn linear both;animation-timeline:--foot;animation-range:cover calc(100% - 200lvh - 2px) cover calc(100% - 115lvh - 2px)}   /* (2px: the gap under Team, see .cwrap) */
   html.is-entered .cfoot__grid{z-index:1}
   html.is-entered .cfoot__grid i:nth-child(3){background:none;overflow:hidden}
   /* the menu's bars fill the same way, by the browser where it scrolls: all of them hang on the whole page's box, each
@@ -461,6 +461,7 @@ ul{list-style:none}img,svg{display:block}
 
 /* footer as a black card behind the page (?footer=card), after neutomni.com; it mirrors the opening screen */
 .cwrap{position:relative}
+.cwrap>.sp{margin-bottom:2px}   /* the page ends 2px after Team's foot has reached the screen's top: the page's length is no whole number of pixels, and where it ended exactly there, a part of a pixel of Team's light ground stayed in view above the black footer (a third of a pixel at 428 x 872, Dec 2026) */
 .cfoot{--paper:var(--base-dark);--ink:var(--base-light);--ach:8.1px;position:sticky;bottom:0;z-index:1;height:100lvh;overflow:hidden;background:var(--paper);color:var(--ink)}   /* pinned behind Team (z 2), which slides up off it */
 .cfoot__grid{position:absolute;inset:0;pointer-events:none}
 .cfoot__grid i{position:absolute;top:0;height:100%;background:var(--line-hi)}
