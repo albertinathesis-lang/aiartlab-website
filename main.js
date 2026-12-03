@@ -41,13 +41,25 @@ $$('.swap b').forEach(b => { b.innerHTML = [...b.textContent].map((c, i) => `<sp
    scripts at the screen's full rate. Safari in Low Power Mode (iPhone and Mac) calls them 30 times a second, so the
    whole page then moved at half rate and felt heavy, while Safari's own scrolling stays at full rate. So the frames
    are timed all the while, and as soon as they come at half rate (or slower) Lenis is switched off for good and the
-   browser scrolls by itself. Everything below goes through hold / scrollTo / onScroll, which work either way. */
-const lenis = new Lenis();
+   browser scrolls by itself. Everything below goes through hold / scrollTo / onScroll, which work either way.
+   The page's weight under a wheel or a trackpad is two numbers: PULL, how quickly the page follows (Lenis's own is 0.1;
+   less is heavier), and REACH, how far a turn of the wheel carries it (1 is the device's own distance). The wheel-mouse
+   glide further down uses the same two, so the page weighs the same either way. */
+const PULL = .055, REACH = .75;
+const lenis = new Lenis({ lerp: PULL, wheelMultiplier: REACH });
 let smooth = true;                                   // false once the browser scrolls by itself
 // Where the stylesheet turns the diagonals itself (styles.css, "The diagonal where…": the same three conditions) the
 // script leaves them alone: it only remembers how far each has turned, and writes that down when the turn is its own
 // again (a wheel mouse, see layers below). Not a single style is then set while a finger scrolls.
 const TURNS = !!(window.CSS && CSS.supports && CSS.supports('(animation-timeline:scroll()) and (top:round(down,1cqh,1px)) and (color:color-mix(in srgb,red 20%,transparent))'));
+// The first screen's turn has a stretch of the scroll of its own, longer than the way its two sentences have to rise, so
+// they rise more slowly than the page (html.is-geared; hero below). Under a finger that is the only weight there is: a
+// finger moves the page by its own distance, and nothing can make that heavier without taking the scrolling away from
+// the browser (which is what trembled). Only where the browser can tie an animation to the scroll position: elsewhere
+// a script would have to move the sentences while the browser scrolls, and they stay as they were, part of the page.
+const finger = matchMedia('(hover: none) and (pointer: coarse)').matches;   // a phone or a tablet
+const GEARED = TURNS;
+if (GEARED) root.classList.add('is-geared');
 const ownTurn = () => TURNS && !smooth && root.classList.contains('is-entered') && !root.classList.contains('is-wheel');
 const turnFns = [];
 const scrollFns = [];
@@ -73,7 +85,6 @@ function goNative(pace) {
   // Phones and tablets go the same way after the first 20 frames, whatever their pace: a finger scrolls the page natively
   // anyway (Lenis only eases a wheel), at up to 120 pictures a second, and a script is called 60 times a second at most.
   // So there, what follows the scroll is left to the browser from the start (styles.css, "The diagonal where…").
-  const finger = matchMedia('(hover: none) and (pointer: coarse)').matches;
   let last = 0; const gaps = [];
   const beat = t => {
     if (!smooth) return;
@@ -106,9 +117,10 @@ function goNative(pace) {
    that frame's way off for that one frame (2px at a fast spin): not seen.
    ?glide in the address switches all of this on in any browser, for testing. */
 const glide = (() => {
-  const EASE = 6.3, DUR = 1300, N = 78, RAMP = 100;   // Lenis's pull (its lerp of 0.1 a frame); a slide's length in ms and in sixtieths of a second; the blending-in of a notch
+  const EASE = 63 * PULL, N = Math.round(8.2 / EASE * 60), DUR = N / 60 * 1000, RAMP = 100;   // Lenis's pull (6.3 a second at its own lerp of 0.1); a slide's length in sixtieths of a second and in ms, long enough for the pull to arrive (78 and 1300 at 0.1); the blending-in of a notch
   const page = $('#top'), main = $('.main'), boxMain = { el: main, chain: [] };
   let lead = 66, on = false, any = false, going = false, U0 = 0, T = 0, end = 0, pend = 0, asked = false, segs = [], ramps = [], sticks = null;
+  const riders = [];   // boxes that have a place of their own for every place of the page (ride below): the first screen's sentences
   const docTop = el => el.getBoundingClientRect().top + scrollY;
   // every sticky box and the two places it can be held between: asked of the browser, with a top (or bottom) far out either way
   const measure = () => {
@@ -138,7 +150,7 @@ const glide = (() => {
   const finish = quiet => {   // straight to rest: every shift and slide off
     if (!going) return;
     going = false; pend = 0;
-    for (const o of [boxMain, ...sticks]) o.chain.splice(0).forEach(a => a.cancel());
+    for (const o of [boxMain, ...sticks, ...riders]) o.chain.splice(0).forEach(a => a.cancel());
     for (const o of sticks) o.el.style[o.side] = '';
     page.style.transform = ''; segs = []; ramps = [];
     if (!quiet) tell();
@@ -173,6 +185,7 @@ const glide = (() => {
       const p0 = at(o, U0), way = ys.map(y => at(o, y) - p0 + (o.out ? U0 - y : 0));
       if (o.chain.length || way.some(y => Math.abs(y) > .01)) slide(o, way, begin, now);
     }
+    for (const o of riders) { const way = ys.map(o.at); if (o.chain.length || way.some(y => y !== way[0])) slide(o, way, begin, now); }
   };
   // Whose wheel is it? The page takes the wheel unless it is plainly a trackpad or a Magic Mouse, which scroll evenly
   // by themselves and are best left to the browser. Those send whole pixels (or halves and quarters) of every size.
@@ -212,7 +225,7 @@ const glide = (() => {
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || root.classList.contains('is-held')) return;
     e.preventDefault();
     if (!seen) { seen = true; layers(); }
-    pend += e.deltaY * (e.deltaMode === 1 ? 100 / 6 : e.deltaMode === 2 ? innerHeight : 1);   // lines and pages as Lenis counts them
+    pend += e.deltaY * REACH * (e.deltaMode === 1 ? 100 / 6 : e.deltaMode === 2 ? innerHeight : 1);   // lines and pages as Lenis counts them
     if (!asked) { asked = true; requestAnimationFrame(apply); }
   };
   const spot = e => { judge(e); if (!pad) { listen(); layers(); } };
@@ -228,7 +241,8 @@ const glide = (() => {
       ScrollTrigger.addEventListener('refresh', () => { layers(); listen(); if (!going && seen && !pad) measure(); });
       listen();
     },
-    force() { any = true; pad = false; listen(); }
+    force() { any = true; pad = false; listen(); },
+    ride(el, at) { riders.push({ el, at, chain: [] }); }   // at(y): the box's shift (its translate, px) when the page looks to be at y
   };
 })();
 const look = glide.look;
@@ -454,34 +468,46 @@ function preloadB(pre) {   // its first moment is the page's own markup (index.h
 
 /* ------------------------------------------------------------ first screens */
 function hero() {
-  const line = $('.hero__tagline'), wrap = $('.hero__tagwrap'), heroEl = $('#hero');
-  let rise = 0;
-  // How far the two sentences travel until the whole tagline hangs just under the middle line. They travel with the page
-  // and then stay: their box is sticky with a top of minus this distance (styles.css), so the browser moves them itself,
+  const line = $('.hero__tagline'), tag = $('.hero__tag'), veil = $('.hero__veil'), heroEl = $('#hero');
+  let rise = 0, reach = 0;
+  // How far the two sentences travel until the whole tagline hangs just under the middle line (rise), and how much of
+  // the scroll that takes (reach). With a wheel or a trackpad the two are the same: the sentences travel with the page
+  // and then stay, their box sticky with a top of minus this distance (styles.css), so the browser moves them itself,
   // at the screen's full rate, where a script used to shift them on every frame.
+  // That was over in a thumb's width of scrolling on a phone and in a few notches of a wheel. Where the page is GEARED
+  // the stretch is a screen and a quarter, so the turn (its first four fifths) takes one whole screen of scrolling: the
+  // box is pinned from the start, the sentences rise inside it, and the first screen is that much longer (--slack).
+  // Who moves them: the browser's own animation tied to the scroll position where it scrolls by itself (styles.css,
+  // "geared"); slides the browser runs while the page smooths a wheel mouse (glide.ride); this script on every frame
+  // under Lenis, which calls it at the screen's full rate.
   const measure = () => {
-    const top = line.getBoundingClientRect().top - wrap.getBoundingClientRect().top;
+    const top = line.getBoundingClientRect().top - tag.getBoundingClientRect().top + tag.offsetTop;   // inside the box, whatever the sentences have risen meanwhile
     const gap = parseFloat(getComputedStyle(root).fontSize) * 1.75, dpr = devicePixelRatio || 1;
     rise = Math.round(Math.max(0, top - innerHeight / 2 - gap) * dpr) / dpr;   // on a whole screen pixel, so the letters rest sharp
-    heroEl.style.setProperty('--rise', rise + 'px');
+    reach = GEARED ? Math.max(rise, Math.round(veil.offsetHeight * 1.25)) : rise;
+    heroEl.style.setProperty('--rise', rise + 'px'); heroEl.style.setProperty('--slack', (reach - rise) + 'px');
   };
   measure(); ScrollTrigger.addEventListener('refreshInit', measure);
-  let turned = 0;
+  let turned = 0, risen = 0;
   const setAngle = () => heroEl.style.setProperty('--angle', (212 + 148 * turned).toFixed(3) + 'deg');   // the diagonal settles into the middle line
+  const setLift = () => { if (GEARED) tag.style.translate = ownTurn() ? '' : `0 ${(-rise * risen).toFixed(2)}px`; };   // the script's own rise (not where the stylesheet's animation does it)
   const st = ScrollTrigger.create({
-    trigger: heroEl, start: 'top top', end: () => '+=' + rise, scrub: true,
+    trigger: heroEl, start: 'top top', end: () => '+=' + reach, scrub: true,
     onUpdate: s => {
-      turned = Math.min(1, s.progress / .8);   // the diagonal is level before the tagline arrives, so the whole sentence is seen
+      risen = s.progress; turned = Math.min(1, risen / .8);   // the diagonal is level before the tagline arrives, so the whole sentence is seen
       if (!settled || !ownTurn()) setAngle();   // (until the first screen has come in, the drawn diagonal is the script's everywhere)
+      if (!ownTurn()) setLift();
     }
   });
-  turnFns.push(setAngle);
+  turnFns.push(setAngle, setLift);
+  if (GEARED) glide.ride(tag, y => +(-rise * Math.min(1, Math.max(0, (y - st.start) / ((st.end - st.start) || 1)))).toFixed(2));
   // the same stretch of the scroll for the browser, where it turns the diagonal itself (styles.css, "The diagonal where…")
-  const range = () => { heroEl.style.setProperty('--turn-a', st.start + 'px'); heroEl.style.setProperty('--turn-b', Math.max(st.start + 1, st.start + (st.end - st.start) * .8) + 'px'); };
+  const range = () => { heroEl.style.setProperty('--turn-a', st.start + 'px'); heroEl.style.setProperty('--turn-b', Math.max(st.start + 1, st.start + (st.end - st.start) * .8) + 'px'); heroEl.style.setProperty('--rise-b', Math.max(st.start + 1, st.end) + 'px'); };
   range(); ScrollTrigger.addEventListener('refresh', range);
   // phones and tablets: "Scroll to discover" shares the tagline's column, so it fades out in the first scroll instead of
-  // running up through the sentence
-  gsap.matchMedia().add('(max-width: 1023px)', () => {
+  // running up through the sentence. Where the page is geared it leaves faster than the sentences rise and would run up
+  // through the first one on wide screens too, so there it fades everywhere
+  gsap.matchMedia().add(GEARED ? 'all' : '(max-width: 1023px)', () => {
     gsap.fromTo('.hero__scroll', { opacity: 1 }, { opacity: 0, ease: 'none', scrollTrigger: { trigger: heroEl, start: 'top top', end: '+=120', scrub: true } });
   });
 }
