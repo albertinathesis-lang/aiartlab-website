@@ -898,7 +898,7 @@ function film() {
   sec.className = 'film';
   sec.innerHTML = '<div class="film__stage"><h2 class="copy film__mark">Projects</h2></div>';
   const stage = $('.film__stage', sec);
-  const THREE_SRC = 'assets/vendor/three.min.js', FILM_SRC = 'assets/film/museum-visitors.js?v=6';
+  const THREE_SRC = 'assets/vendor/three.min.js', FILM_SRC = 'assets/film/museum-visitors.js?v=7';
   const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.dataset.manual = ''; s.onload = ok; s.onerror = no; body.appendChild(s); });
   // Setting the film up holds the page still for a moment (a quarter of a second on a laptop, more on a phone). It used to
   // happen as Projects came near, which is in the middle of the visitor's first scroll, and showed as a stutter. Now the
